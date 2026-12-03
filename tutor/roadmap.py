@@ -172,7 +172,12 @@ def sentence(lang: str, chapter: str, gap: str | None, reason: str) -> str:
 
 
 # ---------------------------------------------------------------- picture
-STREAM_FILL = {"class9": "#E3F2FD", "class10": "#EDE7F6", "jee": "#E8F5E9", "commerce": "#FFF3E0"}
+# Notebook palette (matches .streamlit/config.toml): paper, graphite, blue ink, and the
+# teacher's red pen, which marks only where the mistake comes from.
+PAPER, CARD, HAIR, GRAPHITE, MUTED = "#f7f4ee", "#fdfbf7", "#d8cfbf", "#1f1b16", "#7b7266"
+INK, INK_WASH, RED_PEN, RED_WASH = "#1e3a8a", "#e8edf7", "#c62828", "#fbeaea"
+STREAM_FILL = {"class9": CARD, "class10": "#f3eee4", "jee": INK_WASH, "commerce": "#edf1ea"}
+FONT = "Mukta, Helvetica, sans-serif"
 
 
 def _node_text(n: dict) -> str:
@@ -181,44 +186,56 @@ def _node_text(n: dict) -> str:
     return f"{n['name']}\\n{sub}"
 
 
-def dot(chapter: str | None = None, gap: str | None = None, streams: tuple[str, ...] | None = None) -> str:
-    """Graphviz source. With `chapter`: chapter red, gap source + prerequisites amber,
-    what it unlocks green, the rest faded. Without: the plain map, coloured by stream."""
+def dot(chapter: str | None = None, gap: str | None = None, streams: tuple[str, ...] | None = None,
+        focus: bool = False) -> str:
+    """Graphviz source.
+
+    With `chapter`: the chapter in blue ink (you are here), the gap source circled in red
+    pen (where the mistake comes from), other prerequisites on paper, what it unlocks with
+    a blue-ink outline, the rest faded. `focus=True` draws only that path, so the few
+    nodes that matter are big enough to read. Without `chapter`: the map, by stream.
+    """
     data = load()
     streams = streams or tuple(data["streams"])
-    keep = {n["id"] for n in data["nodes"] if n["stream"] in streams}
     before = set(ancestors(chapter)) if chapter else set()
     after = set(descendants(chapter)) if chapter else set()
-    lit = before | after | {chapter} if chapter else keep
+    lit = before | after | {chapter} if chapter else set()
+    keep = {n["id"] for n in data["nodes"] if n["stream"] in streams and (not focus or not chapter or n["id"] in lit)}
 
-    out = ['digraph roadmap {', '  rankdir=LR; nodesep=0.15; ranksep=0.5; bgcolor="transparent";',
-           '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, margin="0.12,0.05"];',
-           '  edge [arrowsize=0.6];']
+    size = 13 if focus else 10
+    # focused: top to bottom reads like the journey (Class 9 -> 10 -> 11-12) and stays narrow,
+    # so the few nodes that matter are drawn large instead of being shrunk to fit the width
+    out = ['digraph roadmap {',
+           f'  rankdir={"TB" if focus else "LR"}; nodesep={0.3 if focus else 0.15}; ranksep={0.35 if focus else 0.5}; '
+           'bgcolor="transparent";',
+           f'  node [shape=box, style="rounded,filled", fontname="{FONT}", fontsize={size}, '
+           f'fontcolor="{GRAPHITE}", color="{HAIR}", fillcolor="{CARD}", margin="0.16,0.08"];',
+           f'  edge [arrowsize=0.6, color="{MUTED}"];']
     for s in streams:
-        out.append(f'  subgraph cluster_{s} {{ label="{data["streams"][s]}"; fontname="Helvetica"; fontsize=11; '
-                   f'color="#DDDDDD"; style="rounded";')
-        for n in data["nodes"]:
-            if n["stream"] != s:
-                continue
+        members = [n for n in data["nodes"] if n["stream"] == s and n["id"] in keep]
+        if not members:
+            continue
+        out.append(f'  subgraph cluster_{s} {{ label="{data["streams"][s]}"; fontname="{FONT}"; fontsize={size}; '
+                   f'fontcolor="{MUTED}"; color="{HAIR}"; style="rounded";')
+        for n in members:
             i = n["id"]
             if chapter is None:
-                attrs = f'fillcolor="{STREAM_FILL[s]}", color="#90A4AE"'
+                attrs = f'fillcolor="{STREAM_FILL[s]}"'
             elif i == chapter:
-                attrs = 'fillcolor="#E53935", fontcolor="white", color="#B71C1C", penwidth=2'
+                attrs = f'fillcolor="{INK}", fontcolor="white", color="{INK}", penwidth=2'
             elif i == gap:
-                attrs = 'fillcolor="#FFB300", color="#E65100", penwidth=3'
+                attrs = f'fillcolor="{RED_WASH}", fontcolor="{RED_PEN}", color="{RED_PEN}", penwidth=2.5'
             elif i in before:
-                attrs = 'fillcolor="#FFE082", color="#FFB300"'
+                attrs = f'fillcolor="{CARD}", color="{MUTED}"'
             elif i in after:
-                attrs = ('fillcolor="#43A047", fontcolor="white", color="#1B5E20"' if s in ("jee", "commerce")
-                         else 'fillcolor="#C8E6C9", color="#43A047"')
+                attrs = f'fillcolor="{INK_WASH}", fontcolor="{INK}", color="{INK}", penwidth=1.5'
             else:
-                attrs = 'fillcolor="#F5F5F5", fontcolor="#BDBDBD", color="#E0E0E0"'
+                attrs = f'fillcolor="{PAPER}", fontcolor="#c9c0b2", color="#e8e1d4"'
             out.append(f'    {i} [label="{_node_text(n)}", {attrs}];')
         out.append('  }')
     for a, b in data["edges"]:
         if a in keep and b in keep:
             on = chapter is None or (a in lit and b in lit)
-            out.append(f'  {a} -> {b} [color="{"#757575" if on else "#EEEEEE"}"];')
+            out.append(f'  {a} -> {b} [color="{MUTED if on else "#ebe4d8"}"];')
     out.append('}')
     return "\n".join(out)

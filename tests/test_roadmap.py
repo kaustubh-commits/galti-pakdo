@@ -119,7 +119,22 @@ def test_sentence_names_where_it_comes_from_and_where_it_goes(lang):
 
 def test_dot_marks_chapter_gap_and_future():
     src = r.dot("c10_quadratic_equations", "c9_polynomials")
-    assert 'c10_quadratic_equations [label="Quadratic Equations\\nClass 10 · Ch 4", fillcolor="#E53935"' in src
-    assert 'c9_polynomials [label="Polynomials\\nClass 9 · Ch 2", fillcolor="#FFB300"' in src
-    assert 'jee_complex_numbers [label="Complex Numbers\\nJEE · Class 11–12", fillcolor="#43A047"' in src
-    assert 'c9_statistics [label="Statistics\\nClass 9 · Ch 12", fillcolor="#F5F5F5"' in src   # unrelated: faded
+    assert f'c10_quadratic_equations [label="Quadratic Equations\\nClass 10 · Ch 4", fillcolor="{r.INK}"' in src
+    assert f'c9_polynomials [label="Polynomials\\nClass 9 · Ch 2", fillcolor="{r.RED_WASH}", fontcolor="{r.RED_PEN}"' in src
+    assert f'jee_complex_numbers [label="Complex Numbers\\nJEE · Class 11–12", fillcolor="{r.INK_WASH}"' in src
+    assert f'c9_statistics [label="Statistics\\nClass 9 · Ch 12", fillcolor="{r.PAPER}"' in src   # unrelated: faded
+
+
+def test_red_pen_only_marks_the_gap():
+    src = r.dot("c10_quadratic_equations", "c9_polynomials")
+    assert src.count(r.RED_PEN) == 2          # the gap node's text and outline, nothing else
+    assert r.RED_PEN not in r.dot("c10_quadratic_equations", None)
+    assert r.RED_PEN not in r.dot(streams=("class9", "class10"))
+
+
+def test_focused_graph_draws_only_the_path():
+    src = r.dot("c10_quadratic_equations", "c9_polynomials", focus=True)
+    path = {"c10_quadratic_equations", *r.ancestors("c10_quadratic_equations"), *r.descendants("c10_quadratic_equations")}
+    drawn = set(__import__("re").findall(r"^    (\w+) \[label=", src, __import__("re").M))
+    assert drawn == path
+    assert "c9_statistics" not in src and "cluster_commerce" not in src
