@@ -125,8 +125,14 @@ elif ss.stage == "tutor":
                 st.write(f"**First error:** line {diag['first_error_line']} · confidence **{diag['confidence']}**")
                 st.write(f"**Misconception:** {diag.get('misconception','')} ({diag.get('error_type','')})")
                 st.write(f"**Note:** {diag.get('teacher_note','')}")
-                st.write(f"**Hint level:** {pipeline.LEVELS[S['level']]} · wrong fixes: {S['wrong_fixes']} · "
-                         f"confused signals: {S['confused']} · answer leaks blocked: {S['leaks_blocked']}")
+                st.write(f"**Hint level:** {pipeline.LEVELS[S['level']]} · phase: {S['phase']} · wrong fixes: "
+                         f"{S['wrong_fixes']} · confused signals: {S['confused']} · answer leaks blocked: {S['leaks_blocked']}")
+                if diag.get("ladder_replaced"):
+                    st.write(f"**Hints replaced by the leak guard:** {', '.join(diag['ladder_replaced'])}")
+                if S["events"]:
+                    st.write("**Adaptation trail:**")
+                    st.markdown("\n".join(f"{i}. {e}" for i, e in enumerate(S["events"], 1)))
+            st.caption(f"Boxes: {ss.tx.get('box_note', 'model boxes')}")
     with c2:
         if diag["all_correct"]:
             st.success("Every line checks out. Well done! 🎉")
@@ -143,7 +149,8 @@ elif ss.stage == "tutor":
                 S["_celebrate"] = False
             st.caption(f"Student profile this time: **{S.get('profile')}**")
         elif not diag["all_correct"]:
-            msg = st.chat_input("Reply, ask, or type your corrected line (e.g. 2x(x-3)=0)")
+            msg = st.chat_input("Reply, ask, or type your corrected line" if S["phase"] == "fix"
+                                else "Carry on: type your next line or your final answer")
             if msg:
                 S["messages"].append({"role": "student", "content": msg})
                 with st.spinner("Thinking…"):

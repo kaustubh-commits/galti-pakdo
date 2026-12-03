@@ -174,9 +174,24 @@ def diagnose(question: str, lines: list[dict], ref: dict, lang: str) -> dict:
     elif sym_first:
         d["confidence"] = "medium"        # LLM moved it earlier, onto a line SymPy couldn't check
     else:
-        d["confidence"] = "low"           # SymPy found nothing provably wrong
+        d["confidence"] = "low"           # SymPy found nothing provably wrong: no red box
     d["checks"] = checks
     d["all_correct"] = False
+
+    # the values the student's wrong line had, and the ones it lost (e.g. had {3}, lost {0})
+    d["student_values"] = [str(v) for v in checks[chosen - 1].solutions]
+    d["missing"] = [a for a in ref["answers"] if a not in d["student_values"]]
+
+    # the pre-written hints are LLM output too: screen them with the same leak guard.
+    # (On Aman's page the model's own L2 said "put x = 0 into the equation".)
+    ladder = d.setdefault("ladder", {})
+    d["ladder_replaced"] = []
+    for k in LEVELS:
+        if not ladder.get(k) or leaks_answer(ladder[k], ref, d["missing"]):
+            ladder[k] = SAFE_LADDER[lang][k]
+            d["ladder_replaced"].append(k)
+    if leaks_answer(d.get("praise_specific", ""), ref, d["missing"]):
+        d["praise_specific"] = ""
     return d
 
 
@@ -207,40 +222,170 @@ Return JSON:
 }}"""
 
 LEVELS = ["L1_point", "L2_check", "L3_concept", "L4_simpler", "L5_example"]
-CONFUSED_WORDS = re.compile(r"samajh nahi|samjh nahi|nahi pata|don'?t (get|understand|know)|confus|\?\?|help|kya\b", re.I)
+# what a stuck student actually types (Hinglish + English). Not "kya": "x = 0 hoga kya?" is an idea, not confusion.
+CONFUSED_WORDS = re.compile(
+    r"samajh?\s*nahi|samjh?\s*nahi|nahi\s*samjh|pata\s*nahi|nahi\s*pata|nahi\s*aata|kuch\s*nahi\s*samajh|"
+    r"don'?t\s*(get|understand|know)|no\s*idea|confus|\?\?|\bhelp\b|i'?m\s*lost|समझ\s*नहीं|पता\s*नहीं", re.I)
+
+# Fallback hints, used when a hint the model wrote would give the answer away. Generic on
+# purpose: they never contain a number, so they can never leak one.
+SAFE_LADDER = {
+    "English": {
+        "L1_point": "Look at the boxed line and the line just above it. What exactly did you do to get from one to the other?",
+        "L2_check": "Go back to the original question and test that step with an easy number of your own. Is everything that was true before still true after the step?",
+        "L3_concept": "A correct step keeps every answer of the problem: none lost, none added. Which part of your step could have changed the answers?",
+        "L4_simpler": "Try the same kind of step on a much smaller problem with easy numbers. What happens to the answers there?",
+        "L5_example": "Redo only the boxed line, slowly, writing every tiny step on its own line. Which tiny step are you least sure about?",
+    },
+    "Hinglish": {
+        "L1_point": "Box wali line aur uske just upar wali line dekho. Ek se doosri tak aane ke liye aapne exactly kya kiya?",
+        "L2_check": "Original question pe wapas jao aur us step ko apne kisi easy number se test karo. Jo pehle sach tha, kya woh step ke baad bhi sach hai?",
+        "L3_concept": "Sahi step mein question ke saare answers bache rehte hain: na koi khota hai, na koi naya aata hai. Aapke step ka kaunsa hissa answers badal sakta tha?",
+        "L4_simpler": "Yahi step ek chhote, easy numbers wale question pe try karo. Wahan answers ke saath kya hota hai?",
+        "L5_example": "Sirf box wali line dobara karo, dheere dheere, har chhota step alag line pe. Kis chhote step pe aapko sabse kam bharosa hai?",
+    },
+    "हिंदी": {
+        "L1_point": "बॉक्स वाली लाइन और उसके ठीक ऊपर वाली लाइन देखिए। एक से दूसरी तक आने के लिए आपने ठीक-ठीक क्या किया?",
+        "L2_check": "मूल प्रश्न पर वापस जाइए और उस स्टेप को अपनी किसी आसान संख्या से जाँचिए। जो पहले सही था, क्या वह स्टेप के बाद भी सही है?",
+        "L3_concept": "सही स्टेप में प्रश्न के सभी उत्तर बने रहते हैं: न कोई खोता है, न कोई नया आता है। आपके स्टेप का कौन-सा हिस्सा उत्तर बदल सकता था?",
+        "L4_simpler": "यही स्टेप आसान संख्याओं वाले एक छोटे प्रश्न पर आज़माइए। वहाँ उत्तरों के साथ क्या होता है?",
+        "L5_example": "सिर्फ़ बॉक्स वाली लाइन दोबारा कीजिए, धीरे-धीरे, हर छोटा स्टेप अलग लाइन पर। किस छोटे स्टेप पर आपको सबसे कम भरोसा है?",
+    },
+}
+
+# Fixed replies for moments SymPy has already decided: no LLM call needed (saves quota,
+# and the tutor can't get the verdict wrong).
+MSG = {
+    "English": {
+        "line_fixed": "✅ Yes! That line is right now, and you found the problem yourself. Keep going from your new line: what is the final answer?",
+        "keep_going": "✓ That's correct too. One more step: write {t} = … with just numbers.",
+        "progress": "👏 Yes, {found} works, and it wasn't in your answer before! Now write your line again so that no solution gets lost.",
+        "solved_quick": "✅ Correct, all on your own! {praise}\n\n🚀 Try this one: {challenge}",
+        "solved_support": "✅ Shabaash! You got there yourself. {praise}\n\nRemember this trap: **{trap}**.",
+    },
+    "Hinglish": {
+        "line_fixed": "✅ Haan! Ab yeh line sahi hai, aur galti aapne khud pakdi. Ab isi nayi line se aage chalo: final answer kya aayega?",
+        "keep_going": "✓ Yeh bhi sahi hai. Bas ek step aur: {t} = … sirf numbers mein likho.",
+        "progress": "👏 Bilkul, {found} bhi sahi hai, aur yeh pehle aapke answer mein nahi tha! Ab apni line dobara aise likho ki koi solution na chhoote.",
+        "solved_quick": "✅ Sahi jawab, bilkul khud se! {praise}\n\n🚀 Ab yeh try karo: {challenge}",
+        "solved_support": "✅ Shabaash! Aap khud wahan tak pahunche. {praise}\n\nYeh trap yaad rakhna: **{trap}**.",
+    },
+    "हिंदी": {
+        "line_fixed": "✅ हाँ! अब यह लाइन सही है, और गलती आपने खुद पकड़ी। अब इसी नई लाइन से आगे बढ़िए: अंतिम उत्तर क्या आएगा?",
+        "keep_going": "✓ यह भी सही है। बस एक स्टेप और: {t} = … सिर्फ़ संख्याओं में लिखिए।",
+        "progress": "👏 बिल्कुल, {found} भी सही है, और यह पहले आपके उत्तर में नहीं था! अब अपनी लाइन दोबारा ऐसे लिखिए कि कोई हल न छूटे।",
+        "solved_quick": "✅ सही उत्तर, पूरी तरह खुद से! {praise}\n\n🚀 अब यह कीजिए: {challenge}",
+        "solved_support": "✅ शाबाश! आप खुद वहाँ तक पहुँचे। {praise}\n\nयह जाल याद रखिए: **{trap}**।",
+    },
+}
 
 
-def leaks_answer(reply: str, ref: dict) -> bool:
-    """True if the reply gives away the full final answer."""
-    t = ref["target"]
-    answers = ref["answers"]
-    norm = reply.replace(" ", "").replace("*", "")
-    if re.search(r"answer\s*(is|hai)", reply, re.I):
+def _math_segments(text: str, target: str, givens: dict | None) -> list[str]:
+    """Pull equation-looking pieces out of a sentence, e.g. '3x(x - 3) = 0' from Hinglish text."""
+    names = sorted({target, *(givens or {}).keys()}, key=len, reverse=True)
+    name = "|".join(rf"(?<![A-Za-z]){re.escape(n)}(?![A-Za-z])" for n in names)
+    tok = rf"(?:{name}|\d+(?:\.\d+)?|[+\-*/^()²×−\s])"
+    return [m.group(0).strip() for m in re.finditer(rf"{tok}+=(?:{tok})+", text)]
+
+
+def leaks_answer(reply: str, ref: dict, missing: list[str] | None = None) -> bool:
+    """True if the reply gives the answer away. Blocks:
+    - 'the answer is …'
+    - the single final value (Riya: 98)
+    - any value the student has LOST, as 'x = 0' (Aman) -- finding it is the whole lesson
+    - a corrected line: any equation in the reply whose solution set IS the answer
+      (e.g. a 'different numbers' example that happens to have the same roots)
+    """
+    if not reply:
+        return False
+    t, answers, givens = ref["target"], ref["answers"], ref.get("givens")
+    if re.search(r"answer\s*(is|hai|=)|उत्तर\s*है", reply, re.I):
         return True
-    if len(answers) == 1:
-        return re.search(rf"(?<![\d.]){re.escape(answers[0])}(?![\d.])", reply) is not None
-    return all(f"{t}={a}" in norm for a in answers)
+    # (?!\.?\d): a full stop may follow the number ("…is 98."), a decimal digit may not
+    if len(answers) == 1 and re.search(rf"(?<![\d.]){re.escape(answers[0])}(?!\.?\d)", reply):
+        return True
+    for v in (missing or []):
+        if re.search(rf"(?<![A-Za-z]){re.escape(t)}\s*=\s*{re.escape(v)}(?!\.?\d)", reply):
+            return True
+    norm = reply.replace(" ", "").replace("*", "")
+    if len(answers) > 1 and all(f"{t}={a}" in norm for a in answers):
+        return True
+    ref_set = {sp.nsimplify(verify.parse(a)) for a in answers}
+    for seg in _math_segments(reply, t, givens):
+        try:
+            vals = verify.claimed_values(seg, t, givens)
+        except Exception:  # noqa: BLE001
+            continue
+        if vals and {sp.nsimplify(v) for v in vals} == ref_set:
+            return True
+    return False
+
+
+def _event(state: dict, what: str) -> None:
+    """Adaptation trail: every signal and what the tutor did about it (shown to the teacher)."""
+    state["events"].append(f"{what} → {state['phase']} · {LEVELS[state['level']]}")
+
+
+def _deeper(state: dict, why: str) -> None:
+    state["level"] = min(state["level"] + 1, len(LEVELS) - 1)
+    _event(state, why)
+
+
+def _judge_attempt(state: dict, attempt: str, lang: str, from_model: bool = False) -> dict | None:
+    """SymPy decides what a typed attempt means. Returns a finished reply, or None to let
+    the LLM answer (after a wrong attempt, with SymPy's verdict passed in state['_extra'])."""
+    ref = state["ref"]
+    t = ref["target"]
+    status, why = verify.check_fix(attempt, t, ref["answers"], ref.get("givens"), state["already"])
+    m = MSG[lang]
+    if status == "ok":
+        if verify.is_final_answer(attempt, t):
+            return _success(state, lang)
+        if state["phase"] == "fix":
+            state["phase"] = "final"
+            state["fixed_line"] = attempt
+            _event(state, f"fixed the line: {attempt}")
+            return {"reply": m["line_fixed"], "solved": False}
+        _event(state, f"correct step: {attempt}")
+        return {"reply": m["keep_going"].format(t=t), "solved": False}
+    if status == "progress":
+        found = sorted(set(verify.claimed_values(attempt, t, ref.get("givens"))) - set(map(sp.nsimplify, state["already"])), key=str)
+        state["already"] = sorted({*state["already"], *map(str, found)}, key=str)
+        state["missing"] = [a for a in ref["answers"] if a not in state["already"]]
+        _event(state, f"found {t} = {', '.join(map(str, found))} (progress, no penalty)")
+        return {"reply": m["progress"].format(found=", ".join(f"{t} = {v}" for v in found)), "solved": False}
+    if from_model:
+        return None              # don't punish twice for something the model paraphrased
+    state["wrong_fixes"] += 1
+    _deeper(state, f"tried {attempt}: SymPy says {why}")
+    state["_extra"] = f"SymPy checked their new attempt '{attempt}': still not right ({why}). Don't say what the right line is."
+    return None
 
 
 def tutor_turn(state: dict, message: str, lang: str) -> dict:
-    """One student message -> one tutor reply. `state` is mutated (level, counters)."""
+    """One student message -> one tutor reply. `state` is mutated (level, counters, trail)."""
     ref, diag = state["ref"], state["diag"]
+    t = ref["target"]
     line_no = diag["first_error_line"]
     wrong_line = state["lines"][line_no - 1].get("text", "")
-    extra = ""
+    state["_extra"] = ""
+    level_before = state["level"]
 
     # 1. Did the student type maths? SymPy checks it before anyone praises anything.
-    if verify.looks_like_math(message, ref["target"]):
-        ok, why = verify.check_fix(message, ref["target"], ref["answers"], ref.get("givens"))
-        if ok:
-            return _success(state)
-        state["wrong_fixes"] += 1
-        state["level"] = min(state["level"] + 1, len(LEVELS) - 1)
-        extra = f"SymPy checked their new attempt: still wrong ({why}). Don't say what the right line is."
-
+    if verify.looks_like_math(message, t):
+        done = _judge_attempt(state, message, lang)
+        if done:
+            return done
     elif CONFUSED_WORDS.search(message):
         state["confused"] += 1
-        state["level"] = min(state["level"] + 1, len(LEVELS) - 1)
+        _deeper(state, f'said "{message[:40]}"')
+
+    extra = state["_extra"]
+    if state["phase"] == "final":
+        extra += (f"\nThe student has ALREADY fixed line {line_no} correctly (new line: {state['fixed_line']}). "
+                  "Now help them carry on from it to the final answer, without giving the answer.")
+    if state["missing"]:
+        extra += f"\nNEVER write or hint the exact value(s) {', '.join(state['missing'])}: finding them is the student's job."
 
     history = "\n".join(f"{m['role']}: {m['content']}" for m in state["messages"][-8:])
     prompt = TUTOR_PROMPT.format(
@@ -251,42 +396,47 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
     )
     out = ask_json(prompt, temperature=0.4)
 
-    # 2. The model may have extracted an attempt from words ("x = 0 bhi ho sakta hai")
+    # 2. The model may have pulled an attempt out of words ("x = 0 bhi ho sakta hai")
     fix = (out.get("proposed_fix") or "").strip()
-    if fix and verify.looks_like_math(fix, ref["target"]):
-        ok, _ = verify.check_fix(fix, ref["target"], ref["answers"], ref.get("givens"))
-        if ok:
-            return _success(state)
+    if fix and fix != message and verify.looks_like_math(fix, t):
+        done = _judge_attempt(state, fix, lang, from_model=True)
+        if done:
+            return done
 
-    if out.get("intent") == "confused" and not CONFUSED_WORDS.search(message):
+    # the model's reading of the mood counts only if SymPy/keywords didn't already escalate
+    if out.get("intent") == "confused" and state["level"] == level_before:
         state["confused"] += 1
-        state["level"] = min(state["level"] + 1, len(LEVELS) - 1)
+        _deeper(state, "sounded stuck (model read it as confused)")
 
-    # 3. Leak guard: never let the answer slip out; fall back to the pre-written hint
+    # 3. Leak guard: never let the answer slip out; fall back to the (screened) hint
     reply = out.get("reply", "")
-    if leaks_answer(reply, ref):
+    if leaks_answer(reply, ref, state["missing"]):
         state["leaks_blocked"] += 1
+        state["events"].append("tutor reply would have leaked the answer → replaced by hint")
         reply = diag["ladder"][LEVELS[state["level"]]]
     return {"reply": reply, "level": LEVELS[state["level"]], "solved": False}
 
 
-def _success(state: dict) -> dict:
+def _success(state: dict, lang: str) -> dict:
     state["solved"] = True
     quick = state["wrong_fixes"] == 0 and state["confused"] == 0 and state["level"] <= 1
     state["profile"] = "quick" if quick else "needed support"
-    d = state["diag"]
+    _event(state, "reached the final answer ✓")
+    d, m = state["diag"], MSG[lang]
     if quick:
-        reply = f"✅ {d.get('praise_specific', '')}\n\n🚀 {d.get('challenge', '')}"
+        reply = m["solved_quick"].format(praise=d.get("praise_specific", ""), challenge=d.get("challenge", ""))
     else:
-        reply = (f"✅ Shabaash! You fixed it yourself. {d.get('praise_specific', '')}\n\n"
-                 f"Remember this trap: **{d.get('misconception', '')}**.")
+        reply = m["solved_support"].format(praise=d.get("praise_specific", ""), trap=d.get("misconception", ""))
     return {"reply": reply, "level": "solved", "solved": True}
 
 
 def new_state(question: str, lines: list[dict], ref: dict, diag: dict) -> dict:
     return {"question": question, "lines": lines, "ref": ref, "diag": diag,
             "level": 0, "wrong_fixes": 0, "confused": 0, "leaks_blocked": 0,
-            "solved": False, "messages": []}
+            "phase": "fix",                       # fix the wrong line -> "final": reach the answer
+            "already": list(diag.get("student_values", [])),
+            "missing": list(diag.get("missing", [])),
+            "fixed_line": "", "events": [], "solved": False, "messages": []}
 
 
 def debug_json(obj) -> str:
