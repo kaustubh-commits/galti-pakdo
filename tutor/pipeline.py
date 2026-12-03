@@ -47,11 +47,20 @@ Include only the student's working lines in "lines" (not the question)."""
 
 
 def transcribe(image_jpeg: bytes) -> dict:
+    """Vision LLM reads the page; then deterministic code cleans up after it.
+
+    Post-processing is code (not prompt changes) so the cached model output stays valid:
+    - question: drop LaTeX '$' the model sometimes adds
+    - sympy:    if the model's machine form is unusable (e.g. 'Eq(x, [2, 3])'), use the
+                line as written; annotations like '(divide by x)' are stripped first
+    """
     data = ask_json(TRANSCRIBE_PROMPT, image_jpeg, temperature=0.0)
-    for i, ln in enumerate(data.get("lines", []), start=1):
+    data["question"] = verify.clean_line(data.get("question", ""))
+    lines = data.get("lines", [])
+    for i, ln in enumerate(lines, start=1):
         ln.setdefault("line_no", i)
-        ln.setdefault("sympy", "")
         ln.setdefault("box_2d", None)
+        ln["sympy"] = verify.checkable(ln.get("sympy", ""), ln.get("text", ""))
     return data
 
 

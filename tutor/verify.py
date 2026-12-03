@@ -9,6 +9,7 @@ This is deterministic, so the LLM is never the only judge of "this line is wrong
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import dataclass, field
 
 import sympy as sp
@@ -45,6 +46,43 @@ def parse(s: str, names: tuple[str, ...] = ()):
         return sp.Eq(parse_expr(lhs, local_dict=local, transformations=TRANSFORMS),
                      parse_expr(rhs, local_dict=local, transformations=TRANSFORMS), evaluate=False)
     return parse_expr(s, local_dict=local, transformations=TRANSFORMS)
+
+
+_WORDY_PARENS = re.compile(r"\([^()]*[A-Za-z]{3,}[^()]*\)")       # "(divide by x)", "(using a+(n-1)d)"
+_TRAILING_WORDS = re.compile(r"(\s+[A-Za-z]{3,}\.?)+\s*$")       # "x = 3 ans", "= 98 answer"
+
+
+def clean_line(s: str) -> str:
+    """Strip what a student writes AROUND the maths so it can't be parsed as maths.
+
+    Without this, '2x = 6 (divide by x)' parses silently as 2x = 6*b*d**2*e*i**2*v*x*y.
+    """
+    s = (s or "").replace("$", "").replace("\\cdot", "*").replace("\\times", "*")
+    s = _WORDY_PARENS.sub("", s)
+    s = _TRAILING_WORDS.sub("", s)
+    return s.strip()
+
+
+def checkable(sympy_str: str, text: str, target: str = "x") -> str:
+    """Pick the string the checker should use for one handwritten line.
+
+    The model's 'sympy' field is preferred, but it is sometimes unusable (e.g. 'Eq(x, [2, 3])'
+    for 'x = 2, 3'); then fall back to the line as written. Returns '' if nothing parses.
+    """
+    for cand in (clean_line(sympy_str), clean_line(text)):
+        if not cand:
+            continue
+        try:
+            if answer_list(cand, target) is not None:
+                return cand
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            parse(cand, (target,))
+            return cand
+        except Exception:  # noqa: BLE001
+            continue
+    return clean_line(sympy_str) or clean_line(text)
 
 
 def answer_list(raw: str, target: str):
