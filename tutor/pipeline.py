@@ -58,7 +58,7 @@ def transcribe(image_jpeg: bytes) -> dict:
     - boxes:    snapped onto the real ink bands of the photo (layout.snap_boxes)
     """
     data = ask_json(TRANSCRIBE_PROMPT, image_jpeg, temperature=0.0)
-    data["question"] = verify.clean_line(data.get("question", ""))
+    data["question"] = (data.get("question") or "").replace("$", "").strip()   # prose: only drop LaTeX
     lines = data.get("lines", [])
     for i, ln in enumerate(lines, start=1):
         ln.setdefault("line_no", i)
