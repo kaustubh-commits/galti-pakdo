@@ -324,14 +324,13 @@ def stamp(fresh: bool, what: str) -> None:
 
 def chat_bubble(role: str, text: str, key: str, speak_it: bool = False) -> None:
     role = "tutor" if role == "tutor" else "student"
-    with st.container(key=f"msg_{role}_{key}"):
-        with st.chat_message("assistant" if role == "tutor" else "user",
-                             avatar=":material/school:" if role == "tutor" else ":material/edit:"):
-            st.markdown(text)
-            if speak_it and role == "tutor":
-                audio = speak(text, ss.get("lang", "English"))
-                if audio:
-                    st.audio(audio, format="audio/mp3", autoplay=True)
+    avatar = ":material/school:" if role == "tutor" else ":material/edit:"
+    with st.container(key=f"msg_{role}_{key}"), st.chat_message("assistant" if role == "tutor" else "user", avatar=avatar):
+        st.markdown(text)
+        if speak_it and role == "tutor":
+            audio = speak(text, ss.get("lang", "English"))
+            if audio:
+                st.audio(audio, format="audio/mp3", autoplay=True)
 
 
 def save_session(S: dict) -> None:
@@ -490,7 +489,7 @@ if ss.stage == "upload":
                 with st.spinner(T["reading"]):
                     try:
                         ss.tx = pipeline.transcribe(jpeg)
-                    except Exception as e:  # noqa: BLE001
+                    except Exception as e:  # model / network failure: show it, don't crash the page
                         st.error(f"{T['read_error']}: {e}")
                         st.stop()
                 ss.img, ss.jpeg, ss.stage = img, jpeg, "confirm"
@@ -527,7 +526,7 @@ elif ss.stage == "confirm":
                 try:
                     ref = pipeline.solve(q)
                     diag = pipeline.diagnose(q, lines, ref, lang)
-                except Exception as e:  # noqa: BLE001
+                except Exception as e:  # model / network failure: show it, don't crash the page
                     st.error(f"{T['check_error']}: {e}")
                     st.stop()
             ss.state = pipeline.new_state(q, lines, ref, diag)
@@ -586,7 +585,7 @@ elif ss.stage == "tutor":
                 with st.spinner(T["thinking"]):
                     try:
                         out = pipeline.tutor_turn(S, msg, lang)
-                    except Exception as e:  # noqa: BLE001
+                    except Exception as e:  # model / network failure: show it, don't crash the page
                         out = {"reply": f"(Error talking to the model: {e})", "solved": False}
                 S["messages"].append({"role": "tutor", "content": out["reply"]})
                 st.rerun()
@@ -600,11 +599,10 @@ elif ss.stage == "tutor":
                 st.markdown(f"**{T['graph_title']}**")
                 st.altair_chart(G["chart"], width="stretch")
                 st.caption(G["caption"])
-        elif G and not S["solved"]:
-            if st.button(T["graph_btn"], icon=":material/show_chart:", key="graph_btn"):
-                S["graph_open"] = True
-                S["events"].append("asked to see the graph")
-                st.rerun()
+        elif G and not S["solved"] and st.button(T["graph_btn"], icon=":material/show_chart:", key="graph_btn"):
+            S["graph_open"] = True
+            S["events"].append("asked to see the graph")
+            st.rerun()
 
     # "Kahan se aaya, kahan jayega": where this mistake comes from, where the idea leads.
     # Keyword rules over the question + misconception (tutor/roadmap.py): no API call.
@@ -619,7 +617,7 @@ elif ss.stage == "tutor":
             st.markdown(roadmap.sentence(lang, R["chapter"], R["gap"], R["reason"]))
             st.graphviz_chart(roadmap.dot(R["chapter"], R["gap"], focus=True))
             keys = ["ch", "gap", "pre", "next"] if R["gap"] else ["ch", "pre", "next"]
-            names = dict(zip(["ch", "gap", "pre", "next"], T["legend"]))
+            names = dict(zip(["ch", "gap", "pre", "next"], T["legend"], strict=True))
             st.markdown('<div class="gp-legend">' + "".join(f'<span><i class="{k}"></i>{names[k]}</span>' for k in keys)
                         + "</div>", unsafe_allow_html=True)
 

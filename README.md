@@ -4,7 +4,7 @@
 the working first went wrong, and coaches them in English, Hinglish or Hindi to fix it themselves, without ever
 giving away the answer.**
 
-> 📹 **Demo video (5 min):** VIDEO_LINK_HERE
+**Demo video (5 min):** VIDEO_LINK_HERE
 
 ![The red box on the student's own notebook, with the tutor's first question underneath](docs/red_box.png)
 
@@ -46,6 +46,9 @@ path for both demo students, all the way to a SymPy-verified answer and the end 
 
 ## How it works
 
+The split I settled on: the model reads the page and does the talking, and code makes every judgement
+(which line is wrong, whether a fix is right, whether a reply leaks the answer).
+
 ```
 photo ─▶ transcribe ─▶ student confirms ─▶ SymPy finds the first wrong line ─▶ student self-locates
                                                                                    │
@@ -54,7 +57,9 @@ photo ─▶ transcribe ─▶ student confirms ─▶ SymPy finds the first wro
 
 1. **Transcribe** (`tutor/pipeline.py`). Gemini copies the page *exactly, mistakes included*: every line, plus a
    machine-readable form. Bounding boxes are then snapped onto the real ink with pixel analysis
-   (`tutor/layout.py`). The model decides *which* line is which; the pixels decide *where* it is.
+   (`tutor/layout.py`). The model decides *which* line is which; the pixels decide *where* it is. On the Riya
+   sample the model's boxes were 16 to 49 px off, with lines about 54 px apart, so the red box landed on the
+   wrong line until I added this.
 2. **Confirm.** The student sees what was read and fixes anything misread, *before* anything is judged.
 3. **Verify** (`tutor/verify.py`). SymPy checks every line. A correct step keeps the answer set of the original
    problem. The first line whose answer set changes (a root lost, a wrong value added) is where the thinking broke.
@@ -96,6 +101,8 @@ Also included:
 
 ## Design decisions, and the research behind them
 
+Each row is a problem I ran into or read about, and what I did about it.
+
 | Decision | Why |
 |---|---|
 | **SymPy finds the wrong line; the LLM only explains it** | LLMs are much better at *correcting* a reasoning error once told where it is than at *finding* it ([Tyen et al., 2024](https://aclanthology.org/2024.findings-acl.826/), *LLMs cannot find reasoning errors, but can correct them given the error location*). ProcessBench ([Zheng et al., ACL 2025](https://arxiv.org/abs/2412.06559)) shows that identifying the *earliest* wrong step in maths solutions is hard even for strong models. Wrongly blaming a correct line is worse than not helping, so a symbolic checker makes that call |
@@ -109,6 +116,8 @@ Also included:
 ---
 
 ## Limitations
+
+What it doesn't do yet, and where it can go wrong:
 
 - **Coverage.** The checker handles equations and expressions in one unknown, plus arithmetic progressions
   (through the given values a, d and n). Proofs, geometry and constructions aren't checked line by line. Without a
@@ -167,5 +176,3 @@ Type: [Mukta](https://fonts.google.com/specimen/Mukta) (Ek Type) and
 
 UI pass guided by [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (heydamir/unslop,
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
-
-AI coding assistance: Claude Code. Design, research and review: Kaustubh.

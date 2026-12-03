@@ -2,6 +2,8 @@
 
 The LLM is replaced by a stub, so these run offline and cost no quota.
 """
+import re as _re
+
 import pytest
 
 from tutor import pipeline as p
@@ -156,7 +158,6 @@ def test_quick_student_is_not_asked_to_explain(monkeypatch):
 
 
 # ---------------------------------------------------------------- tutor voice (fixed messages)
-import re as _re
 
 EMOJI = _re.compile("[\U0001F300-\U0001FAFF☀-➿✅✔✓]")
 

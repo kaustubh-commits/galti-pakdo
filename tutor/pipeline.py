@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import io
-import json
 import random
 import re
 
@@ -94,9 +93,9 @@ def solve(question: str) -> dict:
         try:  # the question is an equation: trust SymPy's answer over the LLM's
             sols = verify.solution_set(verify.parse(qs, (ref["target"],)), sp.Symbol(ref["target"]))
             if sols is not None:
-                ref["answers"] = [str(s) for s in sorted(sols, key=lambda v: float(v))]
+                ref["answers"] = [str(s) for s in sorted(sols, key=float)]
                 ref["verified_by_sympy"] = True
-        except Exception:  # noqa: BLE001
+        except Exception:  # model-written equation: if SymPy can't solve it, keep the model's answer
             pass
     return ref
 
@@ -362,7 +361,7 @@ def leaks_answer(reply: str, ref: dict, missing: list[str] | None = None) -> boo
     for seg in _math_segments(reply, t, givens):
         try:
             vals = verify.claimed_values(seg, t, givens)
-        except Exception:  # noqa: BLE001
+        except Exception:  # an equation-looking piece of a chat reply may not be valid maths
             continue
         if vals and {sp.nsimplify(v) for v in vals} == ref_set:
             return True
@@ -539,8 +538,3 @@ def new_state(question: str, lines: list[dict], ref: dict, diag: dict) -> dict:
             "fixed_line": "", "events": [], "solved": False, "messages": [],
             "self_located": None, "picked": None,  # set by self_locate()
             "awaiting_explain": False, "explanation": ""}
-
-
-def debug_json(obj) -> str:
-    return json.dumps(obj, default=lambda o: o.__dict__ if hasattr(o, "__dict__") else str(o),
-                      indent=2, ensure_ascii=False)

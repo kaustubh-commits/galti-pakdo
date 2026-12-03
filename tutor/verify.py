@@ -78,12 +78,12 @@ def checkable(sympy_str: str, text: str, target: str = "x") -> str:
         try:
             if answer_list(cand, target) is not None:
                 return cand
-        except Exception:  # noqa: BLE001
+        except Exception:  # untrusted text: SymPy's eval-based parser can raise almost anything
             pass
         try:
             parse(cand, (target,))
             return cand
-        except Exception:  # noqa: BLE001
+        except Exception:  # untrusted text: SymPy's eval-based parser can raise almost anything
             continue
     return clean_line(sympy_str) or clean_line(text)
 
@@ -109,7 +109,7 @@ def givens_line(raw: str, target: str, givens: dict[str, str] | None) -> str | N
         try:
             if sp.simplify(sp.nsimplify(parse(val)) - sp.nsimplify(parse(givens[name]))) != 0:
                 bad.append(f"{name} should be {givens[name]}, not {val.strip()}")
-        except Exception:  # noqa: BLE001
+        except Exception:  # untrusted text: SymPy's eval-based parser can raise almost anything
             return None
     return "; ".join(bad)
 
@@ -121,7 +121,7 @@ def is_final_answer(line: str, target: str) -> bool:
         if answer_list(line, target) is not None:
             return True
         obj = parse(line, (target,))
-    except Exception:  # noqa: BLE001
+    except Exception:  # untrusted text: SymPy's eval-based parser can raise almost anything
         return False
     if not isinstance(obj, sp.Equality):
         return False
@@ -137,11 +137,11 @@ def answer_list(raw: str, target: str):
     if len(parts) < 2:
         return None
     vals = []
-    for p in parts:
-        p = re.sub(rf"^\s*{re.escape(target)}\s*=", "", p)
-        if "=" in p:
+    for part in parts:
+        value = re.sub(rf"^\s*{re.escape(target)}\s*=", "", part)
+        if "=" in value:
             return None
-        vals.append(sp.nsimplify(parse(p)))
+        vals.append(sp.nsimplify(parse(value)))
     return sp.FiniteSet(*vals)
 
 
@@ -180,15 +180,15 @@ def check_lines(lines: list[str], target: str, reference: list[str],
     results: list[LineCheck] = []
     prev_expr = None
 
-    for i, raw in enumerate(lines, start=1):
-        raw = clean_line(raw)
+    for i, written in enumerate(lines, start=1):
+        raw = clean_line(written)
         given = givens_line(raw, target, givens)
         if given is not None:                       # "a = 3, d = 5": compare with the question
             results.append(LineCheck(i, raw, "ok" if given == "" else "wrong", given))
             continue
         try:
             values = answer_list(raw, target)
-        except Exception:  # noqa: BLE001
+        except Exception:  # untrusted text: SymPy's eval-based parser can raise almost anything
             values = None
         if values is not None:
             ok = values == ref
@@ -200,20 +200,20 @@ def check_lines(lines: list[str], target: str, reference: list[str],
             obj = parse(raw, names)
             if subs:
                 obj = obj.subs(subs)
-        except Exception as e:  # noqa: BLE001 - student notation can be anything
+        except Exception as e:  # untrusted text: SymPy's eval-based parser can raise almost anything
             results.append(LineCheck(i, raw, "unverifiable", f"could not parse: {e}"))
             continue
 
         try:
-            results.append(_judge(i, raw, obj, var, ref, target, prev_expr))
-        except Exception as e:  # noqa: BLE001
+            results.append(_judge(i, raw, obj, var, ref, target=target, prev_expr=prev_expr))
+        except Exception as e:  # untrusted text: SymPy's eval-based parser can raise almost anything
             results.append(LineCheck(i, raw, "unverifiable", f"could not check: {e}"))
         if not isinstance(obj, (sp.Equality, sp.logic.boolalg.BooleanAtom)):
             prev_expr = obj if (prev_expr is None or results[-1].status == "ok") else prev_expr
     return results
 
 
-def _judge(i, raw, obj, var, ref, target, prev_expr) -> LineCheck:
+def _judge(i, raw, obj, var, ref, *, target, prev_expr) -> LineCheck:
     """Decide whether one parsed line is ok / wrong / unverifiable."""
     if obj in (sp.true, sp.false):  # equation became pure arithmetic after substitution
         ok = obj == sp.true
@@ -249,17 +249,6 @@ def _judge(i, raw, obj, var, ref, target, prev_expr) -> LineCheck:
 
 def first_error(results: list[LineCheck]) -> LineCheck | None:
     return next((r for r in results if r.status == "wrong"), None)
-
-
-def verify_reference(question_sympy: str | None, target: str, reference: list[str]) -> bool:
-    """If the question itself is an equation, confirm the LLM's reference answers with SymPy."""
-    if not question_sympy or "=" not in question_sympy:
-        return True  # nothing to verify against (e.g. AP word problem) - trust + flag
-    try:
-        sols = solution_set(parse(question_sympy, (target,)), sp.Symbol(target))
-        return sols == sp.FiniteSet(*[sp.nsimplify(parse(r)) for r in reference])
-    except Exception:  # noqa: BLE001
-        return False
 
 
 def claimed_values(line: str, target: str, givens: dict[str, str] | None = None):
@@ -304,7 +293,7 @@ def check_fix(fix: str, target: str, reference: list[str],
     try:
         ref = {sp.nsimplify(parse(r)) for r in reference}
         vals = claimed_values(fix, target, givens)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # untrusted text: SymPy's eval-based parser can raise almost anything
         return "wrong", f"could not read that ({e})"
     if vals is None:
         return "wrong", "this line doesn't pin down a value yet"
@@ -329,5 +318,5 @@ def looks_like_math(text: str, target: str = "x") -> bool:
     try:
         parse(t, (target,))
         return True
-    except Exception:  # noqa: BLE001
+    except Exception:  # untrusted text: SymPy's eval-based parser can raise almost anything
         return False

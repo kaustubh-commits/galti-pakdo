@@ -22,6 +22,11 @@ import sympy as sp
 from . import verify
 
 INK, RED_PEN, MUTED, HAIR = "#1e3a8a", "#c62828", "#7b7266", "#e2dacb"
+CHART_HEIGHT = 240
+SAMPLES = 241            # points per curve
+PAD = 2.5                # x-range padding around the roots
+MIN_SPAN = 7.0           # narrowest x-range, so a single root still shows a curve
+AP_TERMS = 5             # terms shown while unsolved
 
 TEXT = {
     "English": {"orig": "Original question", "yours": "Your line", "real": "Real terms", "formula": "Your formula",
@@ -64,7 +69,7 @@ def _num(v) -> str:
 
 
 def _style(chart: alt.Chart) -> alt.Chart:
-    return (chart.properties(height=240)
+    return (chart.properties(height=CHART_HEIGHT)
             .configure(background="transparent", font="Mukta")
             .configure_view(stroke=None)
             .configure_axis(gridColor=HAIR, domainColor=HAIR, tickColor=HAIR, labelColor=MUTED, titleColor=MUTED)
@@ -81,7 +86,7 @@ def _expr(line: str, x: sp.Symbol):
     return f if f.free_symbols == {x} else None
 
 
-def equation(question_sympy: str, wrong_line: str, target: str, answers: list[str], solved: bool, lang: str) -> dict | None:
+def equation(question_sympy: str, wrong_line: str, target: str, *, solved: bool, lang: str) -> dict | None:
     x = sp.Symbol(target)
     f, g = _expr(question_sympy, x), _expr(wrong_line, x)
     if f is None or g is None:
@@ -90,11 +95,11 @@ def equation(question_sympy: str, wrong_line: str, target: str, answers: list[st
     if rf is None or rg is None or not rf:
         return None
     pts = [float(r) for r in (*rf, *rg)]
-    lo, hi = min(pts) - 2.5, max(pts) + 2.5
-    if hi - lo < 7:
+    lo, hi = min(pts) - PAD, max(pts) + PAD
+    if hi - lo < MIN_SPAN:
         mid = (hi + lo) / 2
-        lo, hi = mid - 3.5, mid + 3.5
-    xs = np.linspace(lo, hi, 241)
+        lo, hi = mid - MIN_SPAN / 2, mid + MIN_SPAN / 2
+    xs = np.linspace(lo, hi, SAMPLES)
     t = TEXT[lang]
     curves = pd.concat([pd.DataFrame({"x": xs, "y": np.asarray(sp.lambdify(x, e, "numpy")(xs), dtype=float) * np.ones_like(xs),
                                       "series": name})
@@ -124,7 +129,7 @@ def equation(question_sympy: str, wrong_line: str, target: str, answers: list[st
 
 
 # ---------------------------------------------------------------- arithmetic progression
-def ap(givens: dict, wrong_line: str, target: str, answers: list[str], solved: bool, lang: str) -> dict | None:
+def ap(givens: dict, wrong_line: str, target: str, answers: list[str], *, solved: bool, lang: str) -> dict | None:
     if not {"a", "d"} <= set(givens):
         return None
     a, d = sp.nsimplify(verify.parse(givens["a"])), sp.nsimplify(verify.parse(givens["d"]))
@@ -139,8 +144,10 @@ def ap(givens: dict, wrong_line: str, target: str, answers: list[str], solved: b
     formula = formula.subs({sp.Symbol("a"): a, sp.Symbol("d"): d})
     if formula.free_symbols != {n}:
         return None
-    real = lambda k: a + (k - 1) * d                                    # noqa: E731
-    last = n_ask if solved and n_ask else 5
+    def real(k):
+        return a + (k - 1) * d
+
+    last = n_ask if solved and n_ask else AP_TERMS
     ks = range(1, last + 1)
     if all(sp.simplify(formula.subs(n, k) - real(k)) == 0 for k in range(1, 6)):
         return None                                                     # nothing to see: formulas agree
@@ -175,10 +182,10 @@ def for_state(state: dict, lang: str) -> dict | None:
     wrong_line = wrong.get("sympy") or wrong.get("text", "")
     try:
         if "=" in (ref.get("question_sympy") or ""):
-            return equation(ref["question_sympy"], wrong_line, ref["target"], ref["answers"], state["solved"], lang)
+            return equation(ref["question_sympy"], wrong_line, ref["target"], solved=state["solved"], lang=lang)
         if ref.get("givens"):
-            return ap(ref["givens"], wrong_line, ref["target"], ref["answers"], state["solved"], lang)
-    except Exception:  # noqa: BLE001 - a picture is a nice-to-have, never break the lesson
+            return ap(ref["givens"], wrong_line, ref["target"], ref["answers"], solved=state["solved"], lang=lang)
+    except Exception:  # the graph is optional: a question it can't draw must not break the lesson
         return None
     return None
 

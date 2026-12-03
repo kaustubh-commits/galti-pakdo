@@ -5,3 +5,7 @@ __pycache__/
 venv/
 data/memory.json
 .DS_Store
+.pytest_cache/
+.ruff_cache/
+# my own extra test photos: no cached responses, so they would fail in DEMO_MODE
+samples/extra_*

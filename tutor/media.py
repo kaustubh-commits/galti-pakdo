@@ -71,7 +71,7 @@ def speak(text: str, lang: str) -> bytes | None:
         buf = io.BytesIO()
         tts.write_to_fp(buf)
         return buf.getvalue()
-    except Exception:  # noqa: BLE001 - voice is a nice-to-have, never crash the lesson
+    except Exception:  # voice is optional (gTTS needs the network): never break the lesson
         return None
 
 
@@ -82,7 +82,7 @@ def load_memory(student: str) -> list[dict]:
     return json.loads(MEMORY_FILE.read_text()).get(student.strip().lower(), [])
 
 
-def remember(student: str, misconception: str, solved: bool, hints_used: int, note: str = "",
+def remember(student: str, misconception: str, solved: bool, hints_used: int, *, note: str = "",
              question: str = "", line: int | None = None, self_located: bool | None = None,
              bonus: str | None = None) -> None:
     """One finished session in the student's copy (shown on the 'Meri Copy' page)."""

@@ -87,7 +87,7 @@ def kind(ref: dict) -> str | None:
         try:
             obj = verify.parse(qs, (ref["target"],))
             poly = sp.Poly(sp.expand(obj.lhs - obj.rhs), x)
-        except Exception:  # noqa: BLE001
+        except Exception:  # model-written equation that SymPy can't read: no template
             return None
         if poly.degree() == 2:
             return "zero" if poly.coeff_monomial(1) == 0 else "factor"
@@ -141,7 +141,7 @@ def make_bonus(ref: dict, seed: str) -> dict | None:
     if k == "factor":                                     # (x - p)(x - q) = 0, p != q
         while True:
             p, q = sorted(rng.sample(range(1, 9), 2))
-            if [str(p), str(q)] != sorted(ref["answers"], key=lambda v: float(v)):
+            if [str(p), str(q)] != sorted(ref["answers"], key=float):
                 break
         return {"kind": k, "question": f"Solve {x}² − {p + q}{x} + {p * q} = 0", "target": x,
                 "answers": [str(p), str(q)],
@@ -162,11 +162,7 @@ def make_bonus(ref: dict, seed: str) -> dict | None:
 
 def check_bonus(bonus: dict, reply: str) -> bool:
     """SymPy decides: the student's answer must give exactly the bonus answer set."""
-    t = bonus["target"]
-    try:
-        status, _ = verify.check_fix(reply, t, bonus["answers"])
-    except Exception:  # noqa: BLE001
-        return False
+    status, _ = verify.check_fix(reply, bonus["target"], bonus["answers"])   # handles bad input itself
     return status == "ok"
 
 
