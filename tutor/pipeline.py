@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import random
 import re
 
 import sympy as sp
@@ -258,56 +259,73 @@ SAFE_LADDER = {
 MSG = {
     "English": {
         "locate": "Your answer doesn't match yet. Before I show you anything: which line do you think went wrong?",
-        "no_idea": "🤷 No idea",
-        "loc_found": "🎯 Yes, you found it yourself: line {n}.",
-        "loc_before": "Line {p} is actually correct ✓, good work there. The first line that goes wrong is line {n} (red box).",
+        "no_idea": "No idea",
+        "loc_found": "You found it yourself: line {n}.",
+        "loc_before": "Line {p} is actually correct, good work there. The first line that goes wrong is line {n} (red box).",
         "loc_before_unsure": "I couldn't fully check line {p}, but line {n} (red box) is the first line I can prove changes the answer.",
         "loc_after": "Line {p} is wrong too, but the problem starts earlier, at line {n} (red box). Everything after it follows from that one step.",
         "loc_none": "No problem, that's what I'm here for. The first line that goes wrong is line {n} (red box).",
         "loc_low": "I can't prove which line is wrong here, so let's check together. Compare line {p} with line {q}, step by step: what changed between them?",
         "explain": "\n\nOne last thing: in one line, in your own words, why did line {n} go wrong?",
-        "explained": "Thank you! I've saved that in your 📒 notebook, so next time we'll watch for this trap together.",
-        "line_fixed": "✅ Yes! That line is right now, and you fixed it yourself. Keep going from your new line: what is the final answer?",
-        "keep_going": "✓ That's correct too. One more step: write {t} = … with just numbers.",
-        "progress": "👏 Yes, {found} works, and it wasn't in your answer before! Now write your line again so that no solution gets lost.",
-        "solved_quick": "✅ Correct, all on your own! {praise}\n\n🚀 Try this one: {challenge}",
-        "solved_support": "✅ Shabaash! You got there yourself. {praise}\n\nRemember this trap: **{trap}**.",
+        "explained": "Thank you. I've saved that in your notebook, so next time we'll watch for this trap together.",
+        "line_fixed": "Yes, that line is right now, and you fixed it yourself. Keep going from your new line: what is the final answer?",
+        "keep_going": "That's correct too. One more step: write {t} = … with just numbers.",
+        "progress": "Yes, {found} works, and it wasn't in your answer before. Now write your line again so that no solution gets lost.",
+        "solved_quick": "Correct, all on your own. {praise}\n\nTry this one next: {challenge}",
+        "solved_support": "You got there yourself. {praise}\n\nRemember this trap: **{trap}**.",
     },
     "Hinglish": {
         "locate": "Aapka answer abhi match nahi kar raha. Main kuch batau usse pehle: aapko kaunsi line galat lagti hai?",
-        "no_idea": "🤷 Pata nahi",
-        "loc_found": "🎯 Sahi pakda! Galti line {n} mein hi hai.",
-        "loc_before": "Line {p} toh bilkul sahi hai ✓, wahan achha kaam kiya. Pehli galti line {n} mein hai (red box dekho).",
+        "no_idea": "Pata nahi",
+        "loc_found": "{lead} Galti line {n} mein hi hai.",
+        "loc_before": "Line {p} toh bilkul sahi hai, wahan achha kaam kiya. Pehli galti line {n} mein hai (red box dekho).",
         "loc_before_unsure": "Line {p} ko main poori tarah check nahi kar paaya, par line {n} (red box) pehli line hai jo answer badal deti hai.",
         "loc_after": "Line {p} bhi galat hai, par galti usse pehle shuru hoti hai: line {n} (red box). Uske baad sab usi ek step se aaya hai.",
         "loc_none": "Koi baat nahi, isiliye toh main hoon. Pehli galti line {n} mein hai (red box).",
         "loc_low": "Yahan main pakka nahi bata sakta kaunsi line galat hai, toh saath mein check karte hain. Line {q} aur line {p} ko step by step milao: dono ke beech kya badla?",
         "explain": "\n\nBas ek aakhri cheez: ek line mein, apne shabdon mein batao, line {n} mein galti kyun hui thi?",
-        "explained": "Shukriya! Yeh aapki 📒 notebook mein save ho gaya. Agli baar hum is trap pe saath mein nazar rakhenge.",
-        "line_fixed": "✅ Haan! Ab yeh line sahi hai, aur aapne khud theek ki. Ab isi nayi line se aage chalo: final answer kya aayega?",
-        "keep_going": "✓ Yeh bhi sahi hai. Bas ek step aur: {t} = … sirf numbers mein likho.",
-        "progress": "👏 Bilkul, {found} bhi sahi hai, aur yeh pehle aapke answer mein nahi tha! Ab apni line dobara aise likho ki koi solution na chhoote.",
-        "solved_quick": "✅ Sahi jawab, bilkul khud se! {praise}\n\n🚀 Ab yeh try karo: {challenge}",
-        "solved_support": "✅ Shabaash! Aap khud wahan tak pahunche. {praise}\n\nYeh trap yaad rakhna: **{trap}**.",
+        "explained": "Shukriya. Yeh aapki notebook mein save ho gaya, agli baar hum is trap pe saath mein nazar rakhenge.",
+        "line_fixed": "Haan, ab yeh line sahi hai, aur aapne khud theek ki. Ab isi nayi line se aage chalo: final answer kya aayega?",
+        "keep_going": "Yeh bhi sahi hai. Bas ek step aur: {t} = … sirf numbers mein likho.",
+        "progress": "{lead} {found} bhi sahi hai, aur yeh pehle aapke answer mein nahi tha. Ab apni line dobara aise likho ki koi solution na chhoote.",
+        "solved_quick": "{lead} {praise}\n\nAb yeh try karo: {challenge}",
+        "solved_support": "{lead} {praise}\n\nYeh trap yaad rakhna: **{trap}**.",
     },
     "हिंदी": {
         "locate": "आपका उत्तर अभी मेल नहीं खा रहा। मैं कुछ बताऊँ उससे पहले: आपको कौन-सी लाइन गलत लगती है?",
-        "no_idea": "🤷 पता नहीं",
-        "loc_found": "🎯 सही पकड़ा! गलती लाइन {n} में ही है।",
-        "loc_before": "लाइन {p} तो बिल्कुल सही है ✓, वहाँ अच्छा काम किया। पहली गलती लाइन {n} में है (लाल बॉक्स देखिए)।",
+        "no_idea": "पता नहीं",
+        "loc_found": "आपने खुद पकड़ा: गलती लाइन {n} में ही है।",
+        "loc_before": "लाइन {p} तो बिल्कुल सही है, वहाँ अच्छा काम किया। पहली गलती लाइन {n} में है (लाल बॉक्स देखिए)।",
         "loc_before_unsure": "लाइन {p} को मैं पूरी तरह जाँच नहीं पाया, पर लाइन {n} (लाल बॉक्स) पहली लाइन है जो उत्तर बदल देती है।",
         "loc_after": "लाइन {p} भी गलत है, पर गलती उससे पहले शुरू होती है: लाइन {n} (लाल बॉक्स)। उसके बाद सब उसी एक स्टेप से आया है।",
         "loc_none": "कोई बात नहीं, इसीलिए तो मैं हूँ। पहली गलती लाइन {n} में है (लाल बॉक्स)।",
         "loc_low": "यहाँ मैं पक्का नहीं कह सकता कि कौन-सी लाइन गलत है, तो साथ में जाँचते हैं। लाइन {q} और लाइन {p} को स्टेप-दर-स्टेप मिलाइए: दोनों के बीच क्या बदला?",
         "explain": "\n\nबस एक आखिरी बात: एक लाइन में, अपने शब्दों में बताइए, लाइन {n} में गलती क्यों हुई थी?",
-        "explained": "धन्यवाद! यह आपकी 📒 नोटबुक में सेव हो गया। अगली बार हम इस जाल पर साथ में नज़र रखेंगे।",
-        "line_fixed": "✅ हाँ! अब यह लाइन सही है, और आपने खुद ठीक की। अब इसी नई लाइन से आगे बढ़िए: अंतिम उत्तर क्या आएगा?",
-        "keep_going": "✓ यह भी सही है। बस एक स्टेप और: {t} = … सिर्फ़ संख्याओं में लिखिए।",
-        "progress": "👏 बिल्कुल, {found} भी सही है, और यह पहले आपके उत्तर में नहीं था! अब अपनी लाइन दोबारा ऐसे लिखिए कि कोई हल न छूटे।",
-        "solved_quick": "✅ सही उत्तर, पूरी तरह खुद से! {praise}\n\n🚀 अब यह कीजिए: {challenge}",
-        "solved_support": "✅ शाबाश! आप खुद वहाँ तक पहुँचे। {praise}\n\nयह जाल याद रखिए: **{trap}**।",
+        "explained": "धन्यवाद। यह आपकी नोटबुक में सेव हो गया, अगली बार हम इस जाल पर साथ में नज़र रखेंगे।",
+        "line_fixed": "हाँ, अब यह लाइन सही है, और आपने खुद ठीक की। अब इसी नई लाइन से आगे बढ़िए: अंतिम उत्तर क्या आएगा?",
+        "keep_going": "यह भी सही है। बस एक स्टेप और: {t} = … सिर्फ़ संख्याओं में लिखिए।",
+        "progress": "बिल्कुल, {found} भी सही है, और यह पहले आपके उत्तर में नहीं था। अब अपनी लाइन दोबारा ऐसे लिखिए कि कोई हल न छूटे।",
+        "solved_quick": "सही उत्तर, पूरी तरह खुद से। {praise}\n\nअब यह कीजिए: {challenge}",
+        "solved_support": "शाबाश, आप खुद वहाँ तक पहुँचे। {praise}\n\nयह जाल याद रखिए: **{trap}**।",
     },
 }
+
+# Hinglish only: the lines a desi teacher actually says. English and Hindi stay plain.
+# Never used on a wrong attempt or when the student is stuck: there it's warmth, no jokes.
+LEADS = {
+    "loc_found": ["Sahi pakde hain!", "Ekdum sahi line pakdi!"],
+    "progress": ["Arre waah, aadha kaam ho gaya!", "Arre waah, sahi raaste pe ho!"],
+    "solved_quick": ["Kya baat hai! Ekdum jhakaas.", "Bhai ne toh kamaal kar diya!", "Ekdum first class!"],
+    "solved_support": ["Dekha? Ho gaya na! Shabaash.", "Dekha, mehnat rang laayi! Shabaash.", "Dekha? Aap kar sakte ho! Shabaash."],
+    "warm": ["Koi nahi, ek baar aur dekhte hain.", "Koi baat nahi, saath mein dekhte hain."],
+}
+
+
+def _lead(state: dict, moment: str) -> str:
+    """Pick one of 2-3 lines for a moment, so it doesn't feel scripted. Seeded by the
+    question, the moment and how far the chat has got, so a demo replay is identical."""
+    rng = random.Random(f"{state.get('question', '')}|{moment}|{len(state.get('messages', []))}")
+    return rng.choice(LEADS[moment])
 
 
 def _math_segments(text: str, target: str, givens: dict | None) -> list[str]:
@@ -383,10 +401,12 @@ def _judge_attempt(state: dict, attempt: str, lang: str, from_model: bool = Fals
         state["already"] = sorted({*state["already"], *map(str, found)}, key=str)
         state["missing"] = [a for a in ref["answers"] if a not in state["already"]]
         _event(state, f"found {t} = {', '.join(map(str, found))} (progress, no penalty)")
-        return {"reply": m["progress"].format(found=", ".join(f"{t} = {v}" for v in found)), "solved": False}
+        return {"reply": m["progress"].format(found=", ".join(f"{t} = {v}" for v in found),
+                                              lead=_lead(state, "progress")), "solved": False}
     if from_model:
         return None              # don't punish twice for something the model paraphrased
     state["wrong_fixes"] += 1
+    state["_warm"] = True
     _deeper(state, f"tried {attempt}: SymPy says {why}")
     state["_extra"] = f"SymPy checked their new attempt '{attempt}': still not right ({why}). Don't say what the right line is."
     return None
@@ -399,6 +419,7 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
     line_no = diag["first_error_line"]
     wrong_line = state["lines"][line_no - 1].get("text", "")
     state["_extra"] = ""
+    state["_warm"] = False
     level_before = state["level"]
 
     # 1. Did the student type maths? SymPy checks it before anyone praises anything.
@@ -408,6 +429,7 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
             return done
     elif CONFUSED_WORDS.search(message):
         state["confused"] += 1
+        state["_warm"] = True
         _deeper(state, f'said "{message[:40]}"')
 
     extra = state["_extra"]
@@ -444,6 +466,8 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
         state["leaks_blocked"] += 1
         state["events"].append("tutor reply would have leaked the answer → replaced by hint")
         reply = diag["ladder"][LEVELS[state["level"]]]
+    if state.pop("_warm", False) and lang == "Hinglish":
+        reply = f"{_lead(state, 'warm')} {reply}"
     return {"reply": reply, "level": LEVELS[state["level"]], "solved": False}
 
 
@@ -468,7 +492,7 @@ def self_locate(state: dict, pick: int | None, lang: str) -> str:
     if pick == n:
         state["self_located"] = True
         _event(state, f"picked line {pick}: right line, found it themselves")
-        return f"{m['loc_found'].format(n=n)} {diag['ladder']['L1_point']}"
+        return f"{m['loc_found'].format(n=n, lead=_lead(state, 'loc_found'))} {diag['ladder']['L1_point']}"
     state["self_located"] = False
     if pick is not None and pick < n:
         ok = diag["checks"][pick - 1].status == "ok"
@@ -498,9 +522,11 @@ def _success(state: dict, lang: str) -> dict:
     _event(state, "reached the final answer ✓")
     d, m = state["diag"], MSG[lang]
     if quick:
-        reply = m["solved_quick"].format(praise=d.get("praise_specific", ""), challenge=d.get("challenge", ""))
+        reply = m["solved_quick"].format(praise=d.get("praise_specific", ""), challenge=d.get("challenge", ""),
+                                         lead=_lead(state, "solved_quick"))
     else:
-        reply = m["solved_support"].format(praise=d.get("praise_specific", ""), trap=d.get("misconception", ""))
+        reply = m["solved_support"].format(praise=d.get("praise_specific", ""), trap=d.get("misconception", ""),
+                                           lead=_lead(state, "solved_support"))
         reply += m["explain"].format(n=d["first_error_line"])
         state["awaiting_explain"] = True
     return {"reply": reply, "level": "solved", "solved": True}

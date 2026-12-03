@@ -91,7 +91,7 @@ def test_fixing_the_line_then_reaching_the_answer(monkeypatch):
 def test_lost_root_is_progress_and_does_not_escalate(monkeypatch):
     s = _aman_state(monkeypatch)
     out = p.tutor_turn(s, "x = 0 bhi ho sakta hai?", "Hinglish")
-    assert "👏" in out["reply"] and s["level"] == 0 and s["wrong_fixes"] == 0
+    assert out["reply"].split("!")[0] + "!" in p.LEADS["progress"] and s["level"] == 0 and s["wrong_fixes"] == 0
     assert s["missing"] == []
 
 
@@ -118,7 +118,8 @@ def test_tutor_reply_that_leaks_is_replaced(monkeypatch):
 def test_picking_the_right_line_is_a_light_touch(monkeypatch):
     s = _aman_state(monkeypatch)
     msg = p.self_locate(s, 2, "Hinglish")
-    assert "Sahi pakda" in msg and s["self_located"] is True and s["level"] == 0
+    assert any(msg.startswith(lead) for lead in p.LEADS["loc_found"])
+    assert s["self_located"] is True and s["level"] == 0
 
 
 def test_picking_a_correct_earlier_line_says_it_is_correct(monkeypatch):
@@ -150,4 +151,49 @@ def test_quick_student_is_not_asked_to_explain(monkeypatch):
     p.self_locate(s, 2, "English")
     p.tutor_turn(s, "2x(x-3) = 0", "English")
     out = p.tutor_turn(s, "x = 0, 3", "English")
-    assert s["profile"] == "quick" and not s["awaiting_explain"] and "🚀" in out["reply"]
+    assert s["profile"] == "quick" and not s["awaiting_explain"] and "Try this one next" in out["reply"]
+
+
+
+# ---------------------------------------------------------------- tutor voice (fixed messages)
+import re as _re
+
+EMOJI = _re.compile("[\U0001F300-\U0001FAFF☀-➿✅✔✓]")
+
+
+@pytest.mark.parametrize("lang", ["English", "हिंदी"])
+def test_english_and_hindi_messages_are_plain(lang):
+    for key, text in p.MSG[lang].items():
+        assert not EMOJI.search(text), (lang, key)
+        assert "!" not in text, (lang, key)
+        assert "{lead}" not in text, (lang, key)
+
+
+def test_hinglish_messages_have_no_emoji():
+    for key, text in p.MSG["Hinglish"].items():
+        assert not EMOJI.search(text), key
+    for moment, lines in p.LEADS.items():
+        assert 2 <= len(lines) <= 3 and not any(EMOJI.search(x) for x in lines), moment
+
+
+def test_lead_rotation_is_seeded_so_a_replay_is_identical():
+    st = {"question": "Solve 2x^2 = 6x", "messages": [1, 2, 3]}
+    assert len({p._lead(st, "solved_quick") for _ in range(20)}) == 1
+    picks = {p._lead({"question": f"q{i}", "messages": []}, "solved_quick") for i in range(30)}
+    assert len(picks) > 1                       # different questions do rotate
+
+
+def test_wrong_attempt_gets_warmth_in_hinglish_and_no_meme(monkeypatch):
+    s = _aman_state(monkeypatch)
+    monkeypatch.setattr(p, "ask_json", lambda *a, **k: {"intent": "other", "proposed_fix": "", "reply": "Socho."})
+    out = p.tutor_turn(s, "x = 3", "Hinglish")
+    assert out["reply"].startswith(tuple(p.LEADS["warm"]))
+    joking = [x for m in ("loc_found", "progress", "solved_quick", "solved_support") for x in p.LEADS[m]]
+    assert not any(j in out["reply"] for j in joking)
+
+
+def test_no_warm_prefix_in_english_or_on_ordinary_turns(monkeypatch):
+    s = _aman_state(monkeypatch)
+    monkeypatch.setattr(p, "ask_json", lambda *a, **k: {"intent": "other", "proposed_fix": "", "reply": "Socho."})
+    assert p.tutor_turn(s, "x = 3", "English")["reply"] == "Socho."
+    assert p.tutor_turn(s, "hmm", "Hinglish")["reply"] == "Socho."
