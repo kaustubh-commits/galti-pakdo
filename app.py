@@ -11,10 +11,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
-from tutor import llm, pipeline, roadmap, verify
+from tutor import graphs, llm, pipeline, roadmap, verify
 from tutor.media import draw_boxes, load_memory, load_photo, remember, speak
 
 st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon=":material/ink_pen:", layout="wide")
@@ -23,6 +24,14 @@ SAMPLES = Path(__file__).parent / "samples"
 # ---------------------------------------------------------------- copy, in the student's language
 UI = {
     "English": {
+        "hint": "hint",
+        "nav": ["Tutor", "Meri Copy"],
+        "graph_title": "Graph se dekho", "graph_btn": "Show graph",
+        "copy_title": "Meri Copy", "copy_sub": "Every question you finished, and how much help it took",
+        "copy_empty": "Nothing here yet. Finish a question and it shows up in your copy.",
+        "copy_chart": "Hints per question", "copy_trend": "Fewer hints over time means the idea is sticking",
+        "attempt": "Question", "found_line": "line", "self_yes": "found it yourself", "self_no": "needed the red box",
+        "fixed_yes": "fixed it yourself", "fixed_no": "not fixed yet",
         "tagline": "Find the line where it went wrong, then fix it yourself",
         "name": "Your name", "language": "Language", "voice": "Read replies aloud",
         "notebook": "Your notebook", "fixed": "fixed yourself", "not_yet": "not yet", "hints": "hints",
@@ -58,6 +67,14 @@ UI = {
         "map_note": "An arrow means “is needed for”. NCERT rationalised syllabus",
     },
     "Hinglish": {
+        "hint": "hint",
+        "nav": ["Tutor", "Meri Copy"],
+        "graph_title": "Graph se dekho", "graph_btn": "Graph dikhao",
+        "copy_title": "Meri Copy", "copy_sub": "Har sawaal jo aapne poora kiya, aur kitni help lagi",
+        "copy_empty": "Abhi yahan kuch nahi hai. Ek sawaal poora karo, woh yahan aa jayega.",
+        "copy_chart": "Har sawaal pe kitne hints", "copy_trend": "Hints kam hote ja rahe hain matlab baat samajh aa rahi hai",
+        "attempt": "Sawaal", "found_line": "line", "self_yes": "khud pakdi", "self_no": "red box se pata chala",
+        "fixed_yes": "khud theek kiya", "fixed_no": "abhi theek nahi hua",
         "tagline": "Galti wali line dhoondho, phir khud theek karo",
         "name": "Aapka naam", "language": "Bhasha", "voice": "Jawab bolkar sunao",
         "notebook": "Aapki notebook", "fixed": "khud theek kiya", "not_yet": "abhi nahi", "hints": "hints",
@@ -93,6 +110,14 @@ UI = {
         "map_note": "Teer ka matlab: “iske liye zaroori hai”. NCERT rationalised syllabus",
     },
     "हिंदी": {
+        "hint": "संकेत",
+        "nav": ["ट्यूटर", "मेरी कॉपी"],
+        "graph_title": "ग्राफ़ से देखिए", "graph_btn": "ग्राफ़ दिखाइए",
+        "copy_title": "मेरी कॉपी", "copy_sub": "हर प्रश्न जो आपने पूरा किया, और कितनी मदद लगी",
+        "copy_empty": "अभी यहाँ कुछ नहीं है। एक प्रश्न पूरा कीजिए, वह यहाँ आ जाएगा।",
+        "copy_chart": "हर प्रश्न पर कितने संकेत", "copy_trend": "संकेत कम होते जा रहे हैं, यानी बात समझ आ रही है",
+        "attempt": "प्रश्न", "found_line": "लाइन", "self_yes": "खुद पकड़ी", "self_no": "लाल बॉक्स से पता चला",
+        "fixed_yes": "खुद ठीक किया", "fixed_no": "अभी ठीक नहीं हुआ",
         "tagline": "गलती वाली लाइन ढूँढिए, फिर खुद ठीक कीजिए",
         "name": "आपका नाम", "language": "भाषा", "voice": "जवाब बोलकर सुनाइए",
         "notebook": "आपकी नोटबुक", "fixed": "खुद ठीक किया", "not_yet": "अभी नहीं", "hints": "संकेत",
@@ -221,6 +246,16 @@ p, li { line-height:1.55; }
 .gp-legend .pre { background:var(--card); border:1px solid var(--muted); }
 .gp-legend .next { background:var(--ink-wash); border:1.5px solid var(--ink); }
 .gp-teacher { font-size:14px; color:var(--secondary); }
+
+/* Meri Copy: one entry per finished question, like dated pages in a copy */
+/* leak guard: no "view data" toolbar on the hint graph (the table would list the roots) */
+.st-key-graph_panel [data-testid="stElementToolbar"] { display:none !important; }
+.gp-entry { border-left:2px solid var(--margin); padding:4px 0 4px 16px; margin:0 0 20px; }
+.gp-entry .when { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted); }
+.gp-entry .q { font-size:17px; color:var(--graphite); margin:2px 0; }
+.gp-entry .m { font-size:15px; color:var(--secondary); margin:0 0 4px; }
+.gp-entry .meta { font-size:13px; color:var(--muted); }
+.gp-entry .note { font-size:14px; color:var(--secondary); margin-top:4px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -267,18 +302,11 @@ def full_map():
 with st.sidebar:
     st.markdown(f'<div class="gp-wordmark">Galti Pakdo</div><div class="gp-tagline">{T["tagline"]}</div>',
                 unsafe_allow_html=True)
+    page = st.segmented_control("Page", T["nav"], default=T["nav"][0], key=f"page_{ss.get('lang', 'English')}",
+                                label_visibility="collapsed") or T["nav"][0]
     student = st.text_input(T["name"], value=ss.get("student", "Riya"), key="student")
     lang = st.radio(T["language"], list(UI), horizontal=True, key="lang")
     voice = st.toggle(T["voice"], value=False)
-
-    past = load_memory(student)
-    if past:
-        st.markdown(f"**{T['notebook']}**")
-        for p in past[-5:]:
-            note = f"<br>“{p['note']}”" if p.get("note") else ""
-            st.markdown(f'<p class="gp-note"><b>{p["misconception"]}</b><br>'
-                        f'{T["fixed"] if p["fixed_by_self"] else T["not_yet"]} · {p["hints_used"]} {T["hints"]}{note}</p>',
-                        unsafe_allow_html=True)
 
     if st.button(T["map_btn"], icon=":material/account_tree:", width="stretch"):
         full_map()
@@ -286,6 +314,40 @@ with st.sidebar:
         for k in ["stage", "img", "jpeg", "tx", "state", "ref", "pick"]:
             ss.pop(k, None)
         st.rerun()
+
+# ---------------------------------------------------------------- Meri Copy: the student's own log
+if page == T["nav"][1]:
+    st.title(T["copy_title"], anchor=False)
+    st.markdown(f'<p class="gp-sub">{T["copy_sub"]}</p>', unsafe_allow_html=True)
+    log = load_memory(student)                      # real finished sessions only; nothing seeded
+    if not log:
+        st.markdown(f'<p class="gp-muted">{T["copy_empty"]}</p>', unsafe_allow_html=True)
+        st.stop()
+    c1, c2 = st.columns([1, 1.3], gap="large")
+    with c1:
+        df = pd.DataFrame({"attempt": range(1, len(log) + 1), "hints": [e.get("hints_used", 0) for e in log]})
+        base = alt.Chart(df).encode(
+            x=alt.X("attempt:O", axis=alt.Axis(title=T["attempt"], labelAngle=0)),
+            y=alt.Y("hints:Q", axis=alt.Axis(title=None, tickMinStep=1), scale=alt.Scale(domain=[0, 5])))
+        chart = (base.mark_line(color="#1e3a8a", strokeWidth=2) + base.mark_point(color="#1e3a8a", filled=True, size=80))
+        st.markdown(f"**{T['copy_chart']}**")
+        st.altair_chart(chart.properties(height=220).configure(background="transparent", font="Mukta")
+                        .configure_view(stroke=None).configure_axis(gridColor="#e2dacb", domainColor="#e2dacb",
+                                                                    labelColor="#7b7266", titleColor="#7b7266"),
+                        width="stretch")
+        st.caption(T["copy_trend"])
+    with c2:
+        for e in reversed(log):
+            self_loc = {True: T["self_yes"], False: T["self_no"]}.get(e.get("self_located"))
+            meta = " · ".join(x for x in [
+                f'{T["found_line"]} {e["line"]}' if e.get("line") else "",
+                f'{e.get("hints_used", 0)} {T["hint"] if e.get("hints_used") == 1 else T["hints"]}', self_loc or "",
+                T["fixed_yes"] if e.get("fixed_by_self") else T["fixed_no"]] if x)
+            note = f'<div class="note">“{e["note"]}”</div>' if e.get("note") else ""
+            st.markdown(f'<div class="gp-entry"><div class="when">{e.get("date", "")}</div>'
+                        f'<div class="q">{e.get("question") or "—"}</div><div class="m">{e.get("misconception", "")}</div>'
+                        f'<div class="meta">{meta}</div>{note}</div>', unsafe_allow_html=True)
+    st.stop()
 
 # ---------------------------------------------------------------- 1. upload + transcribe
 if ss.stage == "upload":
@@ -399,13 +461,26 @@ elif ss.stage == "tutor":
                         audio = speak(m["content"], lang)
                         if audio:
                             st.audio(audio, format="audio/mp3", autoplay=True)
+        # "Graph se dekho": the same mistake as a picture (unlocks at L2 / when confused / on request)
+        G = graphs.for_state(S, lang)
+        if G and graphs.unlocked(S):
+            with st.container(key="graph_panel"):
+                st.markdown(f"**{T['graph_title']}**")
+                st.altair_chart(G["chart"], width="stretch")
+                st.caption(G["caption"])
+        elif G and not S["solved"]:
+            if st.button(T["graph_btn"], icon=":material/show_chart:", key="graph_btn"):
+                S["graph_open"] = True
+                S["events"].append("asked to see the graph")
+                st.rerun()
         if S["solved"]:
             if S.get("awaiting_explain"):                    # explain-back, supported students only
                 note = st.chat_input(T["chat_explain"])
                 if note:
                     S["messages"].append({"role": "student", "content": note})
                     S["messages"].append({"role": "tutor", "content": pipeline.record_explanation(S, note, lang)})
-                    remember(student, diag.get("misconception", ""), True, S["level"] + 1, note=note)
+                    remember(student, diag.get("misconception", ""), True, S["level"] + 1, note=note,
+                             question=S["question"], line=diag.get("first_error_line"), self_located=S.get("self_located"))
                     st.rerun()
         elif not diag["all_correct"]:
             msg = st.chat_input(T["chat_fix"] if S["phase"] == "fix" else T["chat_final"])
@@ -418,7 +493,8 @@ elif ss.stage == "tutor":
                         out = {"reply": f"(Error talking to the model: {e})", "solved": False}
                 S["messages"].append({"role": "tutor", "content": out["reply"]})
                 if out.get("solved") and not S.get("awaiting_explain"):   # else saved with the explanation
-                    remember(student, diag.get("misconception", ""), True, S["level"] + 1)
+                    remember(student, diag.get("misconception", ""), True, S["level"] + 1,
+                             question=S["question"], line=diag.get("first_error_line"), self_located=S.get("self_located"))
                 st.rerun()
 
     # "Kahan se aaya, kahan jayega": where this mistake comes from, where the idea leads.
