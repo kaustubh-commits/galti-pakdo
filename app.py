@@ -16,11 +16,11 @@ st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon="�
 SAMPLES = Path(__file__).parent / "samples"
 UI = {
     "English": {"label": "Check this line", "confirm": "Is this exactly what you wrote? Fix any line we misread.",
-                "start": "Look at the red box on your page."},
+                "start": "Look at the red box on your page.", "found": "You found it!"},
     "Hinglish": {"label": "Yeh line dekho", "confirm": "Kya aapne exactly yahi likha tha? Agar kuch galat padha ho toh theek karo.",
-                 "start": "Apne page pe red box dekho."},
+                 "start": "Apne page pe red box dekho.", "found": "Sahi pakda!"},
     "हिंदी": {"label": "Check this line", "confirm": "क्या आपने यही लिखा था? जो लाइन गलत पढ़ी गई हो उसे ठीक करें।",
-              "start": "अपने पेज पर लाल बॉक्स देखिए।"},
+              "start": "अपने पेज पर लाल बॉक्स देखिए।", "found": "You found it!"},
 }
 ss = st.session_state
 ss.setdefault("stage", "upload")
@@ -38,10 +38,11 @@ with st.sidebar:
     if past:
         st.subheader("📒 Past mistakes")
         for p in past[-5:]:
-            st.write(f"- {p['misconception']} ({'fixed' if p['fixed_by_self'] else 'not yet'}, {p['hints_used']} hints)")
+            st.write(f"- {p['misconception']} ({'fixed' if p['fixed_by_self'] else 'not yet'}, {p['hints_used']} hints)"
+                     + (f"  \n  _“{p['note']}”_" if p.get("note") else ""))
 
     if st.button("↺ New question", width="stretch"):
-        for k in ["stage", "img", "jpeg", "tx", "state", "ref"]:
+        for k in ["stage", "img", "jpeg", "tx", "state", "ref", "pick"]:
             ss.pop(k, None)
         st.rerun()
 
@@ -103,13 +104,26 @@ elif ss.stage == "confirm":
                     st.error(f"Checking failed: {e}")
                     st.stop()
             ss.state = pipeline.new_state(q, lines, ref, diag)
-            if not diag["all_correct"]:
-                ladder = diag["ladder"]
-                opening = UI[lang]["start"] + " " + ladder["L1_point"]
-                if diag["confidence"] == "low":  # not sure: let the student hunt for it
-                    opening = ("I think something changes around here. Can you check this line against the one "
-                               "before it, step by step? " + ladder["L1_point"])
-                ss.state["messages"].append({"role": "tutor", "content": opening})
+            ss.stage = "tutor" if diag["all_correct"] else "locate"
+            st.rerun()
+
+# ---------------------------------------------------------------- 3. "Pehle khud pakdo": student finds the line first
+elif ss.stage == "locate":
+    S = ss.state
+    c1, c2 = st.columns([1, 1.1])
+    with c1:
+        st.image(draw_boxes(ss.img, S["lines"]), width="stretch")      # numbered grey boxes, no red box yet
+    with c2:
+        st.subheader("🕵️ " + pipeline.MSG[lang]["locate"])
+        st.caption("No hints yet. Finding it yourself is half the learning.")
+        for ln in S["lines"]:
+            if st.button(f"Line {ln['line_no']}:  {ln['text']}", key=f"pick{ln['line_no']}", width="stretch"):
+                ss.pick = ln["line_no"]
+        if st.button(pipeline.MSG[lang]["no_idea"], key="pick_none", width="stretch"):
+            ss.pick = None
+        if "pick" in ss:
+            opening = pipeline.self_locate(S, ss.pop("pick"), lang)
+            S["messages"].append({"role": "tutor", "content": opening})
             ss.stage = "tutor"
             st.rerun()
 
@@ -124,7 +138,8 @@ elif ss.stage == "tutor":
         elif diag["confidence"] == "low":   # SymPy proved nothing wrong: never point a red box
             st.image(draw_boxes(ss.img, S["lines"]), width="stretch")
         else:
-            st.image(draw_boxes(ss.img, S["lines"], diag["first_error_line"], UI[lang]["label"]), width="stretch")
+            label = UI[lang]["found"] if S.get("self_located") else UI[lang]["label"]
+            st.image(draw_boxes(ss.img, S["lines"], diag["first_error_line"], label), width="stretch")
         with st.expander("👩‍🏫 Teacher view (how the AI decided)"):
             st.write(f"**Reference answer(s):** {', '.join(S['ref']['answers'])} "
                      f"({'verified by SymPy' if S['ref'].get('verified_by_sympy') else 'from LLM, not symbolically verified'})")
@@ -157,6 +172,13 @@ elif ss.stage == "tutor":
                 st.balloons()
                 S["_celebrate"] = False
             st.caption(f"Student profile this time: **{S.get('profile')}**")
+            if S.get("awaiting_explain"):                    # explain-back, supported students only
+                note = st.chat_input("In one line: why did that line go wrong?")
+                if note:
+                    S["messages"].append({"role": "student", "content": note})
+                    S["messages"].append({"role": "tutor", "content": pipeline.record_explanation(S, note, lang)})
+                    remember(student, diag.get("misconception", ""), True, S["level"] + 1, note=note)
+                    st.rerun()
         elif not diag["all_correct"]:
             msg = st.chat_input("Reply, ask, or type your corrected line" if S["phase"] == "fix"
                                 else "Carry on: type your next line or your final answer")
@@ -168,6 +190,6 @@ elif ss.stage == "tutor":
                     except Exception as e:  # noqa: BLE001
                         out = {"reply": f"(Error talking to the model: {e})", "solved": False}
                 S["messages"].append({"role": "tutor", "content": out["reply"]})
-                if out.get("solved"):
+                if out.get("solved") and not S.get("awaiting_explain"):   # else saved with the explanation
                     remember(student, diag.get("misconception", ""), True, S["level"] + 1)
                 st.rerun()

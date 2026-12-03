@@ -257,21 +257,51 @@ SAFE_LADDER = {
 # and the tutor can't get the verdict wrong).
 MSG = {
     "English": {
-        "line_fixed": "✅ Yes! That line is right now, and you found the problem yourself. Keep going from your new line: what is the final answer?",
+        "locate": "Your answer doesn't match yet. Before I show you anything: which line do you think went wrong?",
+        "no_idea": "🤷 No idea",
+        "loc_found": "🎯 Yes, you found it yourself: line {n}.",
+        "loc_before": "Line {p} is actually correct ✓, good work there. The first line that goes wrong is line {n} (red box).",
+        "loc_before_unsure": "I couldn't fully check line {p}, but line {n} (red box) is the first line I can prove changes the answer.",
+        "loc_after": "Line {p} is wrong too, but the problem starts earlier, at line {n} (red box). Everything after it follows from that one step.",
+        "loc_none": "No problem, that's what I'm here for. The first line that goes wrong is line {n} (red box).",
+        "loc_low": "I can't prove which line is wrong here, so let's check together. Compare line {p} with line {q}, step by step: what changed between them?",
+        "explain": "\n\nOne last thing: in one line, in your own words, why did line {n} go wrong?",
+        "explained": "Thank you! I've saved that in your 📒 notebook, so next time we'll watch for this trap together.",
+        "line_fixed": "✅ Yes! That line is right now, and you fixed it yourself. Keep going from your new line: what is the final answer?",
         "keep_going": "✓ That's correct too. One more step: write {t} = … with just numbers.",
         "progress": "👏 Yes, {found} works, and it wasn't in your answer before! Now write your line again so that no solution gets lost.",
         "solved_quick": "✅ Correct, all on your own! {praise}\n\n🚀 Try this one: {challenge}",
         "solved_support": "✅ Shabaash! You got there yourself. {praise}\n\nRemember this trap: **{trap}**.",
     },
     "Hinglish": {
-        "line_fixed": "✅ Haan! Ab yeh line sahi hai, aur galti aapne khud pakdi. Ab isi nayi line se aage chalo: final answer kya aayega?",
+        "locate": "Aapka answer abhi match nahi kar raha. Main kuch batau usse pehle: aapko kaunsi line galat lagti hai?",
+        "no_idea": "🤷 Pata nahi",
+        "loc_found": "🎯 Sahi pakda! Galti line {n} mein hi hai.",
+        "loc_before": "Line {p} toh bilkul sahi hai ✓, wahan achha kaam kiya. Pehli galti line {n} mein hai (red box dekho).",
+        "loc_before_unsure": "Line {p} ko main poori tarah check nahi kar paaya, par line {n} (red box) pehli line hai jo answer badal deti hai.",
+        "loc_after": "Line {p} bhi galat hai, par galti usse pehle shuru hoti hai: line {n} (red box). Uske baad sab usi ek step se aaya hai.",
+        "loc_none": "Koi baat nahi, isiliye toh main hoon. Pehli galti line {n} mein hai (red box).",
+        "loc_low": "Yahan main pakka nahi bata sakta kaunsi line galat hai, toh saath mein check karte hain. Line {q} aur line {p} ko step by step milao: dono ke beech kya badla?",
+        "explain": "\n\nBas ek aakhri cheez: ek line mein, apne shabdon mein batao, line {n} mein galti kyun hui thi?",
+        "explained": "Shukriya! Yeh aapki 📒 notebook mein save ho gaya. Agli baar hum is trap pe saath mein nazar rakhenge.",
+        "line_fixed": "✅ Haan! Ab yeh line sahi hai, aur aapne khud theek ki. Ab isi nayi line se aage chalo: final answer kya aayega?",
         "keep_going": "✓ Yeh bhi sahi hai. Bas ek step aur: {t} = … sirf numbers mein likho.",
         "progress": "👏 Bilkul, {found} bhi sahi hai, aur yeh pehle aapke answer mein nahi tha! Ab apni line dobara aise likho ki koi solution na chhoote.",
         "solved_quick": "✅ Sahi jawab, bilkul khud se! {praise}\n\n🚀 Ab yeh try karo: {challenge}",
         "solved_support": "✅ Shabaash! Aap khud wahan tak pahunche. {praise}\n\nYeh trap yaad rakhna: **{trap}**.",
     },
     "हिंदी": {
-        "line_fixed": "✅ हाँ! अब यह लाइन सही है, और गलती आपने खुद पकड़ी। अब इसी नई लाइन से आगे बढ़िए: अंतिम उत्तर क्या आएगा?",
+        "locate": "आपका उत्तर अभी मेल नहीं खा रहा। मैं कुछ बताऊँ उससे पहले: आपको कौन-सी लाइन गलत लगती है?",
+        "no_idea": "🤷 पता नहीं",
+        "loc_found": "🎯 सही पकड़ा! गलती लाइन {n} में ही है।",
+        "loc_before": "लाइन {p} तो बिल्कुल सही है ✓, वहाँ अच्छा काम किया। पहली गलती लाइन {n} में है (लाल बॉक्स देखिए)।",
+        "loc_before_unsure": "लाइन {p} को मैं पूरी तरह जाँच नहीं पाया, पर लाइन {n} (लाल बॉक्स) पहली लाइन है जो उत्तर बदल देती है।",
+        "loc_after": "लाइन {p} भी गलत है, पर गलती उससे पहले शुरू होती है: लाइन {n} (लाल बॉक्स)। उसके बाद सब उसी एक स्टेप से आया है।",
+        "loc_none": "कोई बात नहीं, इसीलिए तो मैं हूँ। पहली गलती लाइन {n} में है (लाल बॉक्स)।",
+        "loc_low": "यहाँ मैं पक्का नहीं कह सकता कि कौन-सी लाइन गलत है, तो साथ में जाँचते हैं। लाइन {q} और लाइन {p} को स्टेप-दर-स्टेप मिलाइए: दोनों के बीच क्या बदला?",
+        "explain": "\n\nबस एक आखिरी बात: एक लाइन में, अपने शब्दों में बताइए, लाइन {n} में गलती क्यों हुई थी?",
+        "explained": "धन्यवाद! यह आपकी 📒 नोटबुक में सेव हो गया। अगली बार हम इस जाल पर साथ में नज़र रखेंगे।",
+        "line_fixed": "✅ हाँ! अब यह लाइन सही है, और आपने खुद ठीक की। अब इसी नई लाइन से आगे बढ़िए: अंतिम उत्तर क्या आएगा?",
         "keep_going": "✓ यह भी सही है। बस एक स्टेप और: {t} = … सिर्फ़ संख्याओं में लिखिए।",
         "progress": "👏 बिल्कुल, {found} भी सही है, और यह पहले आपके उत्तर में नहीं था! अब अपनी लाइन दोबारा ऐसे लिखिए कि कोई हल न छूटे।",
         "solved_quick": "✅ सही उत्तर, पूरी तरह खुद से! {praise}\n\n🚀 अब यह कीजिए: {challenge}",
@@ -417,9 +447,53 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
     return {"reply": reply, "level": LEVELS[state["level"]], "solved": False}
 
 
+def self_locate(state: dict, pick: int | None, lang: str) -> str:
+    """'Pehle khud pakdo': before any hint, the student says which line they think broke.
+
+    What they pick is the first adaptation signal, and it costs no API call:
+      picked the right line          -> light touch, start at L1
+      picked an earlier, correct line -> tell them it IS correct (protect trust in good work), L1
+      picked a later line / no idea   -> start one level deeper, at L2
+      SymPy isn't sure (low)          -> no red box at all; compare two lines together
+    Returns the tutor's opening message.
+    """
+    diag, m = state["diag"], MSG[lang]
+    n = diag["first_error_line"]
+    state["picked"] = pick
+    if diag["confidence"] == "low":
+        p = pick or n
+        state["self_located"] = None
+        _event(state, f"picked line {pick or '?'} (checker unsure: compare lines together)")
+        return m["loc_low"].format(p=p, q=max(1, p - 1)) if p > 1 else m["loc_low"].format(p=2, q=1)
+    if pick == n:
+        state["self_located"] = True
+        _event(state, f"picked line {pick}: right line, found it themselves")
+        return f"{m['loc_found'].format(n=n)} {diag['ladder']['L1_point']}"
+    state["self_located"] = False
+    if pick is not None and pick < n:
+        ok = diag["checks"][pick - 1].status == "ok"
+        _event(state, f"picked line {pick}: before the error ({'proved correct' if ok else 'unchecked'})")
+        text = m["loc_before" if ok else "loc_before_unsure"].format(p=pick, n=n)
+        return f"{text} {diag['ladder']['L1_point']}"
+    state["level"] = max(state["level"], 1)
+    _event(state, f"picked line {pick}: after the error" if pick else "had no idea which line")
+    text = m["loc_after"].format(p=pick, n=n) if pick else m["loc_none"].format(n=n)
+    return f"{text} {diag['ladder']['L2_check']}"
+
+
+def record_explanation(state: dict, text: str, lang: str) -> str:
+    """Explain-back for a student who needed support: putting the trap in their own words is
+    what makes it stick. Saved to their notebook, not graded (no API call, no judgement)."""
+    state["explanation"] = text.strip()
+    state["awaiting_explain"] = False
+    _event(state, "explained the trap in their own words")
+    return MSG[lang]["explained"]
+
+
 def _success(state: dict, lang: str) -> dict:
     state["solved"] = True
-    quick = state["wrong_fixes"] == 0 and state["confused"] == 0 and state["level"] <= 1
+    quick = (state.get("self_located") is not False and state["wrong_fixes"] == 0
+             and state["confused"] == 0 and state["level"] <= 1)
     state["profile"] = "quick" if quick else "needed support"
     _event(state, "reached the final answer ✓")
     d, m = state["diag"], MSG[lang]
@@ -427,6 +501,8 @@ def _success(state: dict, lang: str) -> dict:
         reply = m["solved_quick"].format(praise=d.get("praise_specific", ""), challenge=d.get("challenge", ""))
     else:
         reply = m["solved_support"].format(praise=d.get("praise_specific", ""), trap=d.get("misconception", ""))
+        reply += m["explain"].format(n=d["first_error_line"])
+        state["awaiting_explain"] = True
     return {"reply": reply, "level": "solved", "solved": True}
 
 
@@ -436,7 +512,9 @@ def new_state(question: str, lines: list[dict], ref: dict, diag: dict) -> dict:
             "phase": "fix",                       # fix the wrong line -> "final": reach the answer
             "already": list(diag.get("student_values", [])),
             "missing": list(diag.get("missing", [])),
-            "fixed_line": "", "events": [], "solved": False, "messages": []}
+            "fixed_line": "", "events": [], "solved": False, "messages": [],
+            "self_located": None, "picked": None,  # set by self_locate()
+            "awaiting_explain": False, "explanation": ""}
 
 
 def debug_json(obj) -> str:

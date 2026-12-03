@@ -82,10 +82,10 @@ def load_memory(student: str) -> list[dict]:
     return json.loads(MEMORY_FILE.read_text()).get(student.strip().lower(), [])
 
 
-def remember(student: str, misconception: str, solved: bool, hints_used: int) -> None:
+def remember(student: str, misconception: str, solved: bool, hints_used: int, note: str = "") -> None:
     MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     data = json.loads(MEMORY_FILE.read_text()) if MEMORY_FILE.exists() else {}
     data.setdefault(student.strip().lower(), []).append(
         {"date": str(date.today()), "misconception": misconception,
-         "fixed_by_self": solved, "hints_used": hints_used})
+         "fixed_by_self": solved, "hints_used": hints_used, "note": note})
     MEMORY_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False))

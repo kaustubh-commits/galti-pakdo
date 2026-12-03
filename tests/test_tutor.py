@@ -112,3 +112,42 @@ def test_tutor_reply_that_leaks_is_replaced(monkeypatch):
     monkeypatch.setattr(p, "ask_json", lambda *a, **k: {"intent": "other", "proposed_fix": "", "reply": "Check x = 0!"})
     out = p.tutor_turn(s, "hmm", "Hinglish")
     assert "x = 0" not in out["reply"] and s["leaks_blocked"] == 1
+
+
+# ---------------------------------------------------------------- self-locate ("Pehle khud pakdo")
+def test_picking_the_right_line_is_a_light_touch(monkeypatch):
+    s = _aman_state(monkeypatch)
+    msg = p.self_locate(s, 2, "Hinglish")
+    assert "Sahi pakda" in msg and s["self_located"] is True and s["level"] == 0
+
+
+def test_picking_a_correct_earlier_line_says_it_is_correct(monkeypatch):
+    s = _aman_state(monkeypatch)
+    msg = p.self_locate(s, 1, "English")
+    assert "Line 1 is actually correct" in msg and s["level"] == 0 and s["self_located"] is False
+
+
+def test_picking_a_later_line_or_no_idea_starts_deeper(monkeypatch):
+    for pick in (3, None):
+        s = _aman_state(monkeypatch)
+        p.self_locate(s, pick, "English")
+        assert s["level"] == 1 and s["self_located"] is False
+
+
+def test_wrong_pick_means_not_quick_and_asks_to_explain(monkeypatch):
+    s = _aman_state(monkeypatch)
+    p.self_locate(s, None, "Hinglish")
+    p.tutor_turn(s, "2x(x-3) = 0", "Hinglish")
+    out = p.tutor_turn(s, "x = 0, 3", "Hinglish")
+    assert out["solved"] and s["profile"] == "needed support"
+    assert s["awaiting_explain"] and "ek line mein" in out["reply"].lower()
+    assert "notebook" in p.record_explanation(s, "x se divide karne se x = 0 kho gaya", "Hinglish")
+    assert not s["awaiting_explain"]
+
+
+def test_quick_student_is_not_asked_to_explain(monkeypatch):
+    s = _aman_state(monkeypatch)
+    p.self_locate(s, 2, "English")
+    p.tutor_turn(s, "2x(x-3) = 0", "English")
+    out = p.tutor_turn(s, "x = 0, 3", "English")
+    assert s["profile"] == "quick" and not s["awaiting_explain"] and "🚀" in out["reply"]
