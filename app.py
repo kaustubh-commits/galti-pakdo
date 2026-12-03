@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from tutor import llm, pipeline
+from tutor import llm, pipeline, verify
 from tutor.media import draw_boxes, load_memory, load_photo, remember, speak
 
 st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon="🔍", layout="wide")
@@ -83,9 +83,18 @@ elif ss.stage == "confirm":
                                 column_config={"line": st.column_config.NumberColumn(disabled=True),
                                                "maths": st.column_config.TextColumn(help="Machine-readable form used by the checker")})
         if st.button("✅ Yes, this is what I wrote, check it", type="primary"):
-            boxes = {ln["line_no"]: ln.get("box_2d") for ln in ss.tx["lines"]}
-            lines = [{"line_no": i, "text": str(r["you wrote"]), "sympy": str(r["maths"] or r["you wrote"]),
-                      "box_2d": boxes.get(i)} for i, r in enumerate(edited.to_dict("records"), start=1)]
+            orig = {ln["line_no"]: ln for ln in ss.tx["lines"]}
+            lines = []
+            for i, r in enumerate(edited.to_dict("records"), start=1):
+                # match boxes by the ORIGINAL line number, not the row position, so deleting
+                # or adding a row doesn't shift every red box onto the wrong line
+                src = orig.get(int(r["line"])) if pd.notna(r.get("line")) else None
+                text = str(r["you wrote"]) if pd.notna(r["you wrote"]) else ""
+                maths = str(r["maths"]) if pd.notna(r["maths"]) else ""
+                if src is None or (text != src.get("text") and maths == src.get("sympy")):
+                    maths = verify.checkable("", text)   # student fixed a misread: re-derive the maths
+                lines.append({"line_no": i, "text": text, "sympy": maths or text,
+                              "box_2d": src.get("box_2d") if src else None})
             with st.spinner("Solving it myself, then checking every line of yours with SymPy…"):
                 try:
                     ref = pipeline.solve(q)

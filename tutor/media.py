@@ -45,7 +45,13 @@ def draw_boxes(img: Image.Image, lines: list[dict], error_line: int | None = Non
             d.rectangle(rect, outline=(220, 30, 30, 255), width=max(4, w // 250), fill=(255, 0, 0, 30))
             f = _font(max(18, w // 40))
             tag = f" {label} "
-            tx, ty = rect[0], max(0, rect[1] - f.size - 12)
+            # Put the label BESIDE the box, never above it: above, it covers the previous
+            # line, which is exactly the line the student needs to compare with.
+            tw = d.textlength(tag, font=f)
+            if rect[2] + 10 + tw <= w:
+                tx, ty = rect[2] + 10, (rect[1] + rect[3] - f.size) / 2
+            else:
+                tx, ty = rect[0], min(h - f.size - 8, rect[3] + 6)          # no room: below
             d.rectangle(d.textbbox((tx, ty), tag, font=f), fill=(220, 30, 30, 235))
             d.text((tx, ty), tag, font=f, fill="white")
         elif error_line is None:
