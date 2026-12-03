@@ -33,6 +33,8 @@ responses, so nothing calls an API.
 | Which line is wrong | **SymPy** (`tutor/verify.py`) | A correct step keeps the same answer set. The first line whose answers change is where thinking broke. The LLM may only move the blame *earlier*, onto a line SymPy couldn't read |
 | How to help | LLM hint ladder (5 levels) + leak guard | Hints go deeper only when the student shows they're stuck; anything that would reveal the answer is blocked |
 | Is the fix right? | **SymPy** | Every typed attempt is checked symbolically before anyone praises it |
+| Find it yourself first | The student | Before any hint, the student taps the line they suspect. That tap sets how deep the help starts |
+| Kahan se aaya, kahan jayega | Keyword rules over `data/roadmap.json` | Shows which Class 9 chapter the mistake comes from, and which JEE or Commerce topics in Class 11–12 the idea unlocks. No API call |
 
 ## Credits
 

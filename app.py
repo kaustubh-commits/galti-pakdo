@@ -9,7 +9,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from tutor import llm, pipeline, verify
+from tutor import llm, pipeline, roadmap, verify
 from tutor.media import draw_boxes, load_memory, load_photo, remember, speak
 
 st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon="🔍", layout="wide")
@@ -24,6 +24,14 @@ UI = {
 }
 ss = st.session_state
 ss.setdefault("stage", "upload")
+
+
+@st.dialog("🗺️ Class 9–10 maths: what is needed for what", width="large")
+def full_map():
+    ahead = st.toggle("Show where it leads (JEE / Commerce, Class 11–12)", value=False)
+    streams = ("class9", "class10", "jee", "commerce") if ahead else ("class9", "class10")
+    st.graphviz_chart(roadmap.dot(streams=streams))
+    st.caption("An arrow means “is needed for”. NCERT rationalised syllabus.")
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
@@ -41,6 +49,8 @@ with st.sidebar:
             st.write(f"- {p['misconception']} ({'fixed' if p['fixed_by_self'] else 'not yet'}, {p['hints_used']} hints)"
                      + (f"  \n  _“{p['note']}”_" if p.get("note") else ""))
 
+    if st.button("🗺️ See all of Class 9–10", width="stretch"):
+        full_map()
     if st.button("↺ New question", width="stretch"):
         for k in ["stage", "img", "jpeg", "tx", "state", "ref", "pick"]:
             ss.pop(k, None)
@@ -193,3 +203,18 @@ elif ss.stage == "tutor":
                 if out.get("solved") and not S.get("awaiting_explain"):   # else saved with the explanation
                     remember(student, diag.get("misconception", ""), True, S["level"] + 1)
                 st.rerun()
+
+    # "Kahan se aaya, kahan jayega": where this mistake comes from, where the idea leads.
+    # Keyword rules over the question + misconception (tutor/roadmap.py): no API call.
+    if "roadmap" not in S:
+        ch = roadmap.chapter_for(S["question"], [ln.get("text", "") for ln in S["lines"]])
+        gap, why = (roadmap.gap_for(ch, diag.get("misconception", ""), diag.get("error_type", ""))
+                    if ch and not diag["all_correct"] else (None, "basics"))
+        S["roadmap"] = {"chapter": ch, "gap": gap, "reason": why}
+    R = S["roadmap"]
+    if R["chapter"]:
+        with st.expander("🗺️ Kahan se aaya, kahan jayega: where this comes from and where it leads"):
+            st.graphviz_chart(roadmap.dot(R["chapter"], R["gap"]))
+            st.markdown(roadmap.sentence(lang, R["chapter"], R["gap"], R["reason"]))
+            st.caption("🔴 this chapter · 🟠 where the gap comes from (and other prerequisites) · "
+                       "🟢 what it unlocks in Class 11–12 (JEE / Commerce)")
