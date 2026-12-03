@@ -9,12 +9,14 @@
 """
 from __future__ import annotations
 
+import io
 import json
 import re
 
 import sympy as sp
+from PIL import Image
 
-from . import verify
+from . import layout, verify
 from .llm import ask_json
 
 LANG_STYLE = {
@@ -53,6 +55,7 @@ def transcribe(image_jpeg: bytes) -> dict:
     - question: drop LaTeX '$' the model sometimes adds
     - sympy:    if the model's machine form is unusable (e.g. 'Eq(x, [2, 3])'), use the
                 line as written; annotations like '(divide by x)' are stripped first
+    - boxes:    snapped onto the real ink bands of the photo (layout.snap_boxes)
     """
     data = ask_json(TRANSCRIBE_PROMPT, image_jpeg, temperature=0.0)
     data["question"] = verify.clean_line(data.get("question", ""))
@@ -61,6 +64,8 @@ def transcribe(image_jpeg: bytes) -> dict:
         ln.setdefault("line_no", i)
         ln.setdefault("box_2d", None)
         ln["sympy"] = verify.checkable(ln.get("sympy", ""), ln.get("text", ""))
+    img = Image.open(io.BytesIO(image_jpeg)).convert("RGB")
+    data["lines"], data["box_note"] = layout.snap_boxes(img, lines, bool(data["question"]))
     return data
 
 
