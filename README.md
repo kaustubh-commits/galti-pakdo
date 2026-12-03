@@ -42,4 +42,9 @@ Built on open-source libraries: [Streamlit](https://streamlit.io) (UI), [SymPy](
 checking), [Pillow](https://python-pillow.org) and [NumPy](https://numpy.org) (image handling and ink detection),
 [pandas](https://pandas.pydata.org), [python-dotenv](https://github.com/theskumar/python-dotenv),
 [gTTS](https://github.com/pndurette/gTTS) (voice), and [google-genai](https://github.com/googleapis/python-genai)
-with Google Gemini as the vision and tutoring model. AI coding assistance: Claude Code.
+with Google Gemini as the vision and tutoring model. Type: [Mukta](https://fonts.google.com/specimen/Mukta) (Ek
+Type) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/), both under the SIL Open Font License. AI coding
+assistance: Claude Code.
+
+UI pass guided by [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (heydamir/unslop,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).

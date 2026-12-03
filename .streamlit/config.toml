@@ -1,0 +1,37 @@
+# Galti Pakdo theme: a school notebook.
+# Paper surfaces, graphite text, blue ball-pen ink for every control,
+# and the teacher's red pen kept ONLY for marking mistakes (see app.py CSS).
+
+[theme]
+base = "light"
+primaryColor = "#1e3a8a"            # blue ball-pen ink: buttons, selection, focus
+backgroundColor = "#f7f4ee"         # notebook paper
+secondaryBackgroundColor = "#efe9df"
+textColor = "#1f1b16"               # graphite
+borderColor = "#e2dacb"
+linkColor = "#1e3a8a"
+redColor = "#c62828"                # the teacher's red pen: mistakes only
+blueColor = "#1e3a8a"
+greenColor = "#2f6b3a"
+codeTextColor = "#1f1b16"
+codeBackgroundColor = "#efe9df"
+baseRadius = "8px"
+showWidgetBorder = true
+# Mukta is an Indian type family drawn for Latin AND Devanagari, so English,
+# Hinglish and Hindi share one face. JetBrains Mono for the maths lines.
+font = "Mukta:https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600&display=swap"
+headingFont = "Mukta:https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
+baseFontSize = 16
+headingFontWeights = [500, 500, 500, 500, 500, 500]
+headingFontSizes = ["2rem", "1.5rem", "1.25rem", "1.125rem", "1rem", "1rem"]
+
+[theme.sidebar]
+backgroundColor = "#f1ece2"
+secondaryBackgroundColor = "#e9e2d5"
+
+[client]
+toolbarMode = "minimal"             # no "Deploy" / developer menu for students
+
+[server]
+maxUploadSize = 10                  # a phone photo; shows "10MB per file", not 200MB

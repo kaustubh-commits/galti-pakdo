@@ -1,9 +1,14 @@
 """Galti Pakdo - an AI maths tutor that points at the line where your thinking broke.
 
 Run:  streamlit run app.py
+
+Look: a school notebook. Paper, graphite, blue ball-pen ink for every control, and the
+teacher's red pen kept only for marking mistakes. Theme in .streamlit/config.toml, all
+styling in the one CSS block below. UI pass guided by unslop (heydamir/unslop, CC BY 4.0).
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -12,88 +17,316 @@ import streamlit as st
 from tutor import llm, pipeline, roadmap, verify
 from tutor.media import draw_boxes, load_memory, load_photo, remember, speak
 
-st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon=":material/ink_pen:", layout="wide")
 SAMPLES = Path(__file__).parent / "samples"
+
+# ---------------------------------------------------------------- copy, in the student's language
 UI = {
-    "English": {"label": "Check this line", "confirm": "Is this exactly what you wrote? Fix any line we misread.",
-                "start": "Look at the red box on your page.", "found": "You found it!"},
-    "Hinglish": {"label": "Yeh line dekho", "confirm": "Kya aapne exactly yahi likha tha? Agar kuch galat padha ho toh theek karo.",
-                 "start": "Apne page pe red box dekho.", "found": "Sahi pakda!"},
-    "हिंदी": {"label": "Check this line", "confirm": "क्या आपने यही लिखा था? जो लाइन गलत पढ़ी गई हो उसे ठीक करें।",
-              "start": "अपने पेज पर लाल बॉक्स देखिए।", "found": "You found it!"},
+    "English": {
+        "tagline": "Find the line where it went wrong, then fix it yourself",
+        "name": "Your name", "language": "Language", "voice": "Read replies aloud",
+        "notebook": "Your notebook", "fixed": "fixed yourself", "not_yet": "not yet", "hints": "hints",
+        "map_btn": "Class 9–10 map", "new_btn": "New question",
+        "steps": ["Photo", "Check the reading", "Find the galti", "Fix it"],
+        "upload_title": "Show your working",
+        "upload_sub": "One phone photo of the question and your handwritten attempt",
+        "photo": "Photo of your notebook", "sample": "Or try a sample page",
+        "how_title": "How it works",
+        "how": ["I read your page exactly as you wrote it, mistakes included",
+                "You point at the line you think went wrong",
+                "I mark the real one in red, and you fix it yourself"],
+        "read_btn": "Read my work", "reading": "Reading your handwriting exactly as written",
+        "read_error": "I couldn't read this photo",
+        "confirm_title": "Check what I read",
+        "confirm_sub": "I copied your page exactly, mistakes included, so we check your thinking and not a "
+                       "tidied-up copy. Fix any line I misread.",
+        "question": "Question", "col_line": "Line", "col_wrote": "You wrote", "col_maths": "Maths",
+        "confirm_btn": "Yes, this is what I wrote", "checking": "Solving it myself, then checking each of your lines",
+        "check_error": "Checking failed",
+        "locate_title": "Find the galti", "locate_note": "No hints yet. Finding it yourself is half the learning.",
+        "line": "Line",
+        "tutor_title": "Fix it yourself", "solved_title": "Solved, by you", "correct_title": "Every line is right",
+        "correct_msg": "I checked each line, and none of them changes the answer.",
+        "chat_fix": "Reply, ask, or type your corrected line", "chat_final": "Type your next line or the final answer",
+        "chat_explain": "In one line: why did that line go wrong", "thinking": "Thinking",
+        "box": "Check this line", "box_found": "You found it",
+        "stamp": "Shabaash",
+        "road_title": "Where this comes from, and where it leads",
+        "legend": ["this chapter", "where the gap comes from", "needed before", "what it unlocks in Class 11–12"],
+        "map_title": "Class 9–10 maths: what is needed for what",
+        "map_toggle": "Show where it leads in Class 11–12 (JEE, Commerce)",
+        "map_note": "An arrow means “is needed for”. NCERT rationalised syllabus",
+    },
+    "Hinglish": {
+        "tagline": "Galti wali line dhoondho, phir khud theek karo",
+        "name": "Aapka naam", "language": "Bhasha", "voice": "Jawab bolkar sunao",
+        "notebook": "Aapki notebook", "fixed": "khud theek kiya", "not_yet": "abhi nahi", "hints": "hints",
+        "map_btn": "Class 9–10 ka map", "new_btn": "Naya sawaal",
+        "steps": ["Photo", "Reading check", "Galti pakdo", "Khud sudhaaro"],
+        "upload_title": "Apna kaam dikhao",
+        "upload_sub": "Question aur apna likha hua hal, ek phone photo mein",
+        "photo": "Notebook ki photo", "sample": "Ya ek sample page try karo",
+        "how_title": "Kaise kaam karta hai",
+        "how": ["Main aapka page bilkul waisa hi padhta hoon, galtiyon ke saath",
+                "Aap batao kaunsi line galat lagti hai",
+                "Main asli galti red mein mark karta hoon, aur theek aap khud karte ho"],
+        "read_btn": "Mera kaam padho", "reading": "Aapki likhawat bilkul waisi hi padh raha hoon",
+        "read_error": "Yeh photo padh nahi paaya",
+        "confirm_title": "Dekho maine kya padha",
+        "confirm_sub": "Maine aapka page bilkul waisa hi copy kiya hai, galtiyon ke saath, taaki hum aapki soch "
+                       "check karein. Kuch galat padha ho toh yahin theek kar do.",
+        "question": "Question", "col_line": "Line", "col_wrote": "Aapne likha", "col_maths": "Maths",
+        "confirm_btn": "Haan, maine yahi likha hai", "checking": "Pehle khud solve kar raha hoon, phir aapki har line check",
+        "check_error": "Check nahi ho paaya",
+        "locate_title": "Galti pakdo", "locate_note": "Abhi koi hint nahi. Khud dhoondhna hi aadhi padhai hai.",
+        "line": "Line",
+        "tutor_title": "Ab khud sudhaaro", "solved_title": "Ho gaya, aapne khud kiya", "correct_title": "Har line sahi hai",
+        "correct_msg": "Maine har line check ki, koi bhi line answer nahi badalti.",
+        "chat_fix": "Jawab do, poocho, ya sahi line likho", "chat_final": "Agli line ya final answer likho",
+        "chat_explain": "Ek line mein: galti kyun hui thi", "thinking": "Soch raha hoon",
+        "box": "Yeh line dekho", "box_found": "Sahi pakde hain",
+        "stamp": "Shabaash!",
+        "road_title": "Kahan se aaya, kahan jayega",
+        "legend": ["yeh chapter", "galti yahan se aati hai", "pehle zaroori", "aage Class 11–12 mein"],
+        "map_title": "Class 9–10 maths: kya kiske liye zaroori hai",
+        "map_toggle": "Aage Class 11–12 mein kahan kaam aata hai (JEE, Commerce)",
+        "map_note": "Teer ka matlab: “iske liye zaroori hai”. NCERT rationalised syllabus",
+    },
+    "हिंदी": {
+        "tagline": "गलती वाली लाइन ढूँढिए, फिर खुद ठीक कीजिए",
+        "name": "आपका नाम", "language": "भाषा", "voice": "जवाब बोलकर सुनाइए",
+        "notebook": "आपकी नोटबुक", "fixed": "खुद ठीक किया", "not_yet": "अभी नहीं", "hints": "संकेत",
+        "map_btn": "कक्षा 9–10 का नक्शा", "new_btn": "नया प्रश्न",
+        "steps": ["फ़ोटो", "पढ़ाई जाँचें", "गलती पकड़ें", "खुद सुधारें"],
+        "upload_title": "अपना हल दिखाइए",
+        "upload_sub": "प्रश्न और आपका लिखा हल, एक फ़ोन फ़ोटो में",
+        "photo": "नोटबुक की फ़ोटो", "sample": "या एक नमूना पेज आज़माइए",
+        "how_title": "यह कैसे काम करता है",
+        "how": ["मैं आपका पेज बिल्कुल वैसा ही पढ़ता हूँ, गलतियों के साथ",
+                "आप बताइए कौन-सी लाइन गलत लगती है",
+                "मैं असली गलती लाल रंग से मार्क करता हूँ, और ठीक आप खुद करते हैं"],
+        "read_btn": "मेरा हल पढ़िए", "reading": "आपकी लिखावट जैसी है वैसी ही पढ़ रहा हूँ",
+        "read_error": "यह फ़ोटो पढ़ी नहीं जा सकी",
+        "confirm_title": "देखिए मैंने क्या पढ़ा",
+        "confirm_sub": "मैंने आपका पेज बिल्कुल वैसा ही लिखा है, गलतियों के साथ, ताकि हम आपकी सोच जाँचें। "
+                       "कुछ गलत पढ़ा हो तो यहीं ठीक कर दीजिए।",
+        "question": "प्रश्न", "col_line": "लाइन", "col_wrote": "आपने लिखा", "col_maths": "गणित",
+        "confirm_btn": "हाँ, मैंने यही लिखा है", "checking": "पहले खुद हल कर रहा हूँ, फिर आपकी हर लाइन जाँच रहा हूँ",
+        "check_error": "जाँच नहीं हो सकी",
+        "locate_title": "गलती पकड़िए", "locate_note": "अभी कोई संकेत नहीं। खुद ढूँढना ही आधी पढ़ाई है।",
+        "line": "लाइन",
+        "tutor_title": "अब खुद सुधारिए", "solved_title": "हल हो गया, आपने खुद किया", "correct_title": "हर लाइन सही है",
+        "correct_msg": "मैंने हर लाइन जाँची, कोई भी लाइन उत्तर नहीं बदलती।",
+        "chat_fix": "जवाब दीजिए, पूछिए, या सही लाइन लिखिए", "chat_final": "अगली लाइन या अंतिम उत्तर लिखिए",
+        "chat_explain": "एक लाइन में: गलती क्यों हुई थी", "thinking": "सोच रहा हूँ",
+        "box": "Check this line", "box_found": "You found it",        # drawn on the photo: PIL's font has no Devanagari
+        "stamp": "शाबाश",
+        "road_title": "कहाँ से आया, कहाँ जाएगा",
+        "legend": ["यह अध्याय", "गलती यहाँ से आती है", "पहले ज़रूरी", "आगे कक्षा 11–12 में"],
+        "map_title": "कक्षा 9–10 गणित: क्या किसके लिए ज़रूरी है",
+        "map_toggle": "आगे कक्षा 11–12 में कहाँ काम आता है (JEE, कॉमर्स)",
+        "map_note": "तीर का अर्थ: “इसके लिए ज़रूरी है”। NCERT का संशोधित पाठ्यक्रम",
+    },
 }
+STAGES = ["upload", "confirm", "locate", "tutor"]
+HINT_NAMES = {"L1_point": "1 · point at the line", "L2_check": "2 · test with a number", "L3_concept": "3 · the idea",
+              "L4_simpler": "4 · a simpler problem", "L5_example": "5 · a worked example"}
+
 ss = st.session_state
 ss.setdefault("stage", "upload")
+T = UI[ss.get("lang", "English")]
+
+# ---------------------------------------------------------------- the one CSS block
+# Notebook: paper #f7f4ee, graphite #1f1b16, blue ink #1e3a8a (controls), red pen #c62828
+# (mistakes only), printed margin #e3a7a2 (the signature: a notebook margin down the
+# tutor's side of the chat). 4px spacing grid; one easing curve.
+st.markdown("""
+<style>
+:root { --paper:#f7f4ee; --card:#fdfbf7; --raised:#efe9df; --hair:#e2dacb; --graphite:#1f1b16;
+        --secondary:#5e554a; --muted:#7b7266; --ink:#1e3a8a; --ink-wash:#e8edf7; --red-pen:#c62828;
+        --red-wash:#fbeaea; --margin:#e3a7a2; --ease:cubic-bezier(0.22,1,0.36,1); }
+[data-testid="stDecoration"] { display:none; }
+.block-container { padding-top:32px; padding-bottom:64px; max-width:1440px; }
+h1 { font-weight:500; letter-spacing:-0.01em; margin-bottom:4px !important; }
+p, li { line-height:1.55; }
+
+/* sidebar */
+[data-testid="stSidebar"] .gp-wordmark { font-size:20px; font-weight:600; color:var(--graphite); line-height:1; margin:4px 0 8px; }
+[data-testid="stSidebar"] .gp-tagline { font-size:14px; color:var(--secondary); margin-bottom:24px; }
+[data-testid="stSidebar"] .gp-note { font-size:13px; color:var(--muted); margin:0 0 8px; }
+[data-testid="stSidebar"] .gp-note b { color:var(--graphite); font-weight:500; }
+
+/* stage header: steps, title, subtitle */
+.gp-steps { display:flex; gap:24px; font-size:13px; color:var(--muted); margin:0 0 16px; }
+.gp-steps span { display:flex; gap:8px; align-items:baseline; }
+.gp-steps i { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:12px; }
+.gp-steps .on { color:var(--ink); font-weight:500; }
+.gp-steps .done { color:var(--secondary); }
+.gp-sub { font-size:17px; color:var(--secondary); max-width:46rem; margin:0 0 24px; }
+
+/* the hero: the student's own page */
+[data-testid="stImage"] img { border-radius:12px; border:1px solid var(--hair); box-shadow:0 1px 2px rgba(0,0,0,0.05); }
+
+/* quiet panels */
+.gp-how { border-left:1px solid var(--hair); padding:4px 0 4px 20px; }
+.gp-how h4 { font-size:14px; font-weight:500; color:var(--secondary); margin:0 0 12px; padding:0; }
+.gp-how ol { margin:0; padding-left:20px; color:var(--secondary); font-size:15px; }
+.gp-how li { margin-bottom:8px; }
+.gp-lead { font-size:19px; line-height:1.45; color:var(--graphite); margin:4px 0 8px; }
+.gp-muted { font-size:14px; color:var(--muted); margin:0 0 16px; }
+
+/* controls: blue ink, no glow, no scale on hover */
+.stButton button, .stDownloadButton button { min-height:40px; border-radius:8px; font-weight:500;
+    transition:background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease); }
+.stButton button:active { transform:scale(0.98); }
+.stButton button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+
+/* locate: the lines read like the page, left-aligned, maths in mono */
+[class*="st-key-pick"] button { justify-content:flex-start; text-align:left; padding:8px 16px; min-height:44px; }
+[class*="st-key-pick"] button > div, [class*="st-key-pick"] button [data-testid="stMarkdownContainer"] {
+    justify-content:flex-start; width:100%; text-align:left; }
+[class*="st-key-pick"] button p { font-size:15px; color:var(--muted); text-align:left; }
+[class*="st-key-pick"] button code { background:transparent; font-size:15px; color:var(--graphite); padding:0; }
+.st-key-pick_none button { color:var(--secondary); }
+
+/* chat: tutor on the margin side of the notebook, student on paper */
+[data-testid="stChatMessage"] { background:transparent; padding:8px 0 8px 16px; gap:12px; }
+[class*="st-key-msg_tutor"] [data-testid="stChatMessage"] { border-left:2px solid var(--margin); border-radius:0; }
+[class*="st-key-msg_student"] [data-testid="stChatMessage"] { background:var(--raised); border-radius:12px; padding:8px 16px; }
+[data-testid="stChatMessage"] p { font-size:16px; }
+[data-testid="stChatMessage"] code { font-size:15px; }
+
+/* the success mark: blue ink, never red */
+.gp-stamp { display:flex; align-items:center; gap:16px; margin:0 0 16px; padding:8px 0 8px 16px;
+            border-left:2px solid var(--margin); }
+.gp-stamp svg { width:56px; height:44px; flex:none; }
+.gp-stamp path { fill:none; stroke:var(--ink); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+.gp-stamp .seal { color:var(--ink); font-weight:600; font-size:20px; padding:4px 16px; border:2px solid var(--ink);
+                  border-radius:8px; outline:1px solid var(--ink); outline-offset:3px; transform:rotate(-5deg); }
+.gp-stamp .what { color:var(--secondary); font-size:15px; }
+.gp-stamp.fresh path { stroke-dasharray:90; stroke-dashoffset:90; animation:gp-draw 600ms var(--ease) 120ms forwards; }
+.gp-stamp.fresh .seal { opacity:0; animation:gp-in 400ms var(--ease) 500ms forwards; }
+@keyframes gp-draw { to { stroke-dashoffset:0; } }
+@keyframes gp-in { from { opacity:0; transform:rotate(-5deg) translateY(8px); } to { opacity:1; transform:rotate(-5deg) translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .gp-stamp.fresh path, .gp-stamp.fresh .seal { animation:none; stroke-dashoffset:0; opacity:1; } }
+
+/* expanders and the roadmap legend */
+[data-testid="stExpander"] details { border:1px solid var(--hair); border-radius:12px; background:var(--card); }
+[data-testid="stExpander"] summary p { font-weight:500; }
+.gp-legend { display:flex; flex-wrap:wrap; gap:8px 20px; font-size:13px; color:var(--secondary); margin-top:8px; }
+.gp-legend span { display:flex; align-items:center; gap:8px; }
+.gp-legend i { width:16px; height:12px; border-radius:4px; display:inline-block; }
+.gp-legend .ch { background:var(--ink); }
+.gp-legend .gap { background:var(--red-wash); border:2px solid var(--red-pen); }
+.gp-legend .pre { background:var(--card); border:1px solid var(--muted); }
+.gp-legend .next { background:var(--ink-wash); border:1.5px solid var(--ink); }
+.gp-teacher { font-size:14px; color:var(--secondary); }
+</style>
+""", unsafe_allow_html=True)
 
 
-@st.dialog("🗺️ Class 9–10 maths: what is needed for what", width="large")
+def stage_header(title: str, sub: str | None = None) -> None:
+    """Where the student is (1 Photo · 2 Check · 3 Find · 4 Fix), then the stage title."""
+    now = STAGES.index(ss.stage)
+    steps = "".join(f'<span class="{"on" if i == now else "done" if i < now else ""}"><i>{i + 1}</i>{name}</span>'
+                    for i, name in enumerate(T["steps"]))
+    st.markdown(f'<div class="gp-steps">{steps}</div>', unsafe_allow_html=True)
+    st.title(title, anchor=False)
+    if sub:
+        st.markdown(f'<p class="gp-sub">{sub}</p>', unsafe_allow_html=True)
+
+
+def hero(img, ratio=(1.2, 1)):
+    """The student's own page is the hero. A wide strip (like most notebook crops) gets the
+    full width so the red box is big enough to read; a tall phone photo sits beside the work.
+    Returns (photo slot, work slot)."""
+    if img.width / img.height > 1.8:
+        photo = st.container()
+        work = st.columns([1.6, 1])[0]
+        return photo, work
+    return st.columns(list(ratio), gap="large")
+
+
+def stamp(fresh: bool, what: str) -> None:
+    """The teacher's mark in the margin when a student gets there: a hand-drawn tick and a
+    Shabaash seal, in blue ink (red is only ever used for mistakes)."""
+    st.markdown(f"""<div class="gp-stamp{' fresh' if fresh else ''}">
+      <svg viewBox="0 0 56 44" aria-hidden="true"><path d="M5 25 C 10 28, 15 33, 20 39 C 27 26, 38 13, 51 5"/></svg>
+      <span class="seal">{T['stamp']}</span><span class="what">{what}</span></div>""", unsafe_allow_html=True)
+
+
+@st.dialog(T["map_title"], width="large")
 def full_map():
-    ahead = st.toggle("Show where it leads (JEE / Commerce, Class 11–12)", value=False)
+    ahead = st.toggle(T["map_toggle"], value=False)
     streams = ("class9", "class10", "jee", "commerce") if ahead else ("class9", "class10")
     st.graphviz_chart(roadmap.dot(streams=streams))
-    st.caption("An arrow means “is needed for”. NCERT rationalised syllabus.")
+    st.caption(T["map_note"])
+
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.title("🔍 Galti Pakdo")
-    st.caption("Find where your thinking broke, then fix it yourself.")
-    student = st.text_input("Student name", value=ss.get("student", "Riya"), key="student")
-    lang = st.radio("Language", list(UI), horizontal=True, key="lang")
-    voice = st.toggle("🔊 Read replies aloud", value=False)
-    st.caption(f"Model: `{llm.PROVIDER} / {llm.MODELS[llm.PROVIDER]}`" + (" · DEMO_MODE" if llm.DEMO_MODE else ""))
+    st.markdown(f'<div class="gp-wordmark">Galti Pakdo</div><div class="gp-tagline">{T["tagline"]}</div>',
+                unsafe_allow_html=True)
+    student = st.text_input(T["name"], value=ss.get("student", "Riya"), key="student")
+    lang = st.radio(T["language"], list(UI), horizontal=True, key="lang")
+    voice = st.toggle(T["voice"], value=False)
 
     past = load_memory(student)
     if past:
-        st.subheader("📒 Past mistakes")
+        st.markdown(f"**{T['notebook']}**")
         for p in past[-5:]:
-            st.write(f"- {p['misconception']} ({'fixed' if p['fixed_by_self'] else 'not yet'}, {p['hints_used']} hints)"
-                     + (f"  \n  _“{p['note']}”_" if p.get("note") else ""))
+            note = f"<br>“{p['note']}”" if p.get("note") else ""
+            st.markdown(f'<p class="gp-note"><b>{p["misconception"]}</b><br>'
+                        f'{T["fixed"] if p["fixed_by_self"] else T["not_yet"]} · {p["hints_used"]} {T["hints"]}{note}</p>',
+                        unsafe_allow_html=True)
 
-    if st.button("🗺️ See all of Class 9–10", width="stretch"):
+    if st.button(T["map_btn"], icon=":material/account_tree:", width="stretch"):
         full_map()
-    if st.button("↺ New question", width="stretch"):
+    if st.button(T["new_btn"], icon=":material/restart_alt:", width="stretch"):
         for k in ["stage", "img", "jpeg", "tx", "state", "ref", "pick"]:
             ss.pop(k, None)
         st.rerun()
 
-st.header("Upload your question and your attempt")
-
 # ---------------------------------------------------------------- 1. upload + transcribe
 if ss.stage == "upload":
-    c1, c2 = st.columns([2, 1])
-    with c1:
-        up = st.file_uploader("Photo of your notebook (question + your working)", type=["jpg", "jpeg", "png", "heic", "webp"])
+    stage_header(T["upload_title"], T["upload_sub"])
+    c1, c2 = st.columns([1.35, 1], gap="large")
     with c2:
         samples = sorted(p.name for p in SAMPLES.glob("*.jp*g")) if SAMPLES.exists() else []
-        pick = st.selectbox("…or try a sample", ["—"] + samples)
-    raw = up.getvalue() if up else (SAMPLES / pick).read_bytes() if pick != "—" else None
-    if raw:
-        img, jpeg = load_photo(raw)
-        st.image(img, width=420)
-        if st.button("📖 Read my work", type="primary"):
-            with st.spinner("Reading your handwriting exactly as written…"):
-                try:
-                    ss.tx = pipeline.transcribe(jpeg)
-                except Exception as e:  # noqa: BLE001
-                    st.error(f"Could not read the photo: {e}")
-                    st.stop()
-            ss.img, ss.jpeg, ss.stage = img, jpeg, "confirm"
-            st.rerun()
+        pick = st.selectbox(T["sample"], ["—"] + samples)
+        steps = "".join(f"<li>{s}</li>" for s in T["how"])
+        st.markdown(f'<div class="gp-how"><h4>{T["how_title"]}</h4><ol>{steps}</ol></div>', unsafe_allow_html=True)
+    with c1:
+        up = st.file_uploader(T["photo"], type=["jpg", "jpeg", "png", "heic", "webp"])
+        raw = up.getvalue() if up else (SAMPLES / pick).read_bytes() if pick != "—" else None
+        if raw:
+            img, jpeg = load_photo(raw)
+            st.image(img, width="stretch")
+            if st.button(T["read_btn"], type="primary", icon=":material/document_scanner:"):
+                with st.spinner(T["reading"]):
+                    try:
+                        ss.tx = pipeline.transcribe(jpeg)
+                    except Exception as e:  # noqa: BLE001
+                        st.error(f"{T['read_error']}: {e}")
+                        st.stop()
+                ss.img, ss.jpeg, ss.stage = img, jpeg, "confirm"
+                st.rerun()
 
 # ---------------------------------------------------------------- 2. student confirms transcription
 elif ss.stage == "confirm":
-    st.info("**Step 2 · " + UI[lang]["confirm"] + "**  \nAI readers often 'fix' mistakes while reading. "
-            "We show you exactly what we read, so we check *your* thinking, not a corrected copy.")
-    c1, c2 = st.columns([1, 1])
+    stage_header(T["confirm_title"], T["confirm_sub"])
+    c1, c2 = hero(ss.img)
     with c1:
         st.image(draw_boxes(ss.img, ss.tx["lines"]), width="stretch")
     with c2:
-        q = st.text_area("Question", ss.tx.get("question", ""), height=80)
+        q = st.text_area(T["question"], ss.tx.get("question", ""), height=80)
         df = pd.DataFrame([{"line": ln["line_no"], "you wrote": ln["text"], "maths": ln["sympy"]} for ln in ss.tx["lines"]])
         edited = st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True,
-                                column_config={"line": st.column_config.NumberColumn(disabled=True),
-                                               "maths": st.column_config.TextColumn(help="Machine-readable form used by the checker")})
-        if st.button("✅ Yes, this is what I wrote, check it", type="primary"):
+                                column_config={"line": st.column_config.NumberColumn(T["col_line"], disabled=True, width="small"),
+                                               "you wrote": st.column_config.TextColumn(T["col_wrote"]),
+                                               "maths": st.column_config.TextColumn(T["col_maths"],
+                                                                                    help="Machine-readable form used by the checker")})
+        if st.button(T["confirm_btn"], type="primary", icon=":material/check:"):
             orig = {ln["line_no"]: ln for ln in ss.tx["lines"]}
             lines = []
             for i, r in enumerate(edited.to_dict("records"), start=1):
@@ -106,12 +339,12 @@ elif ss.stage == "confirm":
                     maths = verify.checkable("", text)   # student fixed a misread: re-derive the maths
                 lines.append({"line_no": i, "text": text, "sympy": maths or text,
                               "box_2d": src.get("box_2d") if src else None})
-            with st.spinner("Solving it myself, then checking every line of yours with SymPy…"):
+            with st.spinner(T["checking"]):
                 try:
                     ref = pipeline.solve(q)
                     diag = pipeline.diagnose(q, lines, ref, lang)
                 except Exception as e:  # noqa: BLE001
-                    st.error(f"Checking failed: {e}")
+                    st.error(f"{T['check_error']}: {e}")
                     st.stop()
             ss.state = pipeline.new_state(q, lines, ref, diag)
             ss.stage = "tutor" if diag["all_correct"] else "locate"
@@ -120,16 +353,17 @@ elif ss.stage == "confirm":
 # ---------------------------------------------------------------- 3. "Pehle khud pakdo": student finds the line first
 elif ss.stage == "locate":
     S = ss.state
-    c1, c2 = st.columns([1, 1.1])
+    stage_header(T["locate_title"])
+    c1, c2 = hero(ss.img)
     with c1:
         st.image(draw_boxes(ss.img, S["lines"]), width="stretch")      # numbered grey boxes, no red box yet
     with c2:
-        st.subheader("🕵️ " + pipeline.MSG[lang]["locate"])
-        st.caption("No hints yet. Finding it yourself is half the learning.")
+        st.markdown(f'<p class="gp-lead">{pipeline.MSG[lang]["locate"]}</p><p class="gp-muted">{T["locate_note"]}</p>',
+                    unsafe_allow_html=True)
         for ln in S["lines"]:
-            if st.button(f"Line {ln['line_no']}:  {ln['text']}", key=f"pick{ln['line_no']}", width="stretch"):
+            if st.button(f"{T['line']} {ln['line_no']} `{ln['text']}`", key=f"pick{ln['line_no']}", width="stretch"):
                 ss.pick = ln["line_no"]
-        if st.button(pipeline.MSG[lang]["no_idea"], key="pick_none", width="stretch"):
+        if st.button(pipeline.MSG[lang]["no_idea"], key="pick_none", icon=":material/help_outline:", width="stretch"):
             ss.pick = None
         if "pick" in ss:
             opening = pipeline.self_locate(S, ss.pop("pick"), lang)
@@ -137,64 +371,47 @@ elif ss.stage == "locate":
             ss.stage = "tutor"
             st.rerun()
 
-# ---------------------------------------------------------------- 3. tutoring
+# ---------------------------------------------------------------- 4. tutoring
 elif ss.stage == "tutor":
     S = ss.state
     diag = S["diag"]
-    c1, c2 = st.columns([1, 1.1])
+    stage_header(T["correct_title"] if diag["all_correct"] else T["solved_title"] if S["solved"] else T["tutor_title"])
+    c1, c2 = hero(ss.img)
     with c1:
         if diag["all_correct"]:
             st.image(ss.img, width="stretch")
         elif diag["confidence"] == "low":   # SymPy proved nothing wrong: never point a red box
             st.image(draw_boxes(ss.img, S["lines"]), width="stretch")
         else:
-            label = UI[lang]["found"] if S.get("self_located") else UI[lang]["label"]
+            label = T["box_found"] if S.get("self_located") else T["box"]
             st.image(draw_boxes(ss.img, S["lines"], diag["first_error_line"], label), width="stretch")
-        with st.expander("👩‍🏫 Teacher view (how the AI decided)"):
-            st.write(f"**Reference answer(s):** {', '.join(S['ref']['answers'])} "
-                     f"({'verified by SymPy' if S['ref'].get('verified_by_sympy') else 'from LLM, not symbolically verified'})")
-            st.dataframe(pd.DataFrame([{"line": c.line_no, "student wrote": c.text, "SymPy": c.status, "why": c.detail}
-                                       for c in diag["checks"]]), hide_index=True, width="stretch")
-            if not diag["all_correct"]:
-                st.write(f"**First error:** line {diag['first_error_line']} · confidence **{diag['confidence']}**")
-                st.write(f"**Misconception:** {diag.get('misconception','')} ({diag.get('error_type','')})")
-                st.write(f"**Note:** {diag.get('teacher_note','')}")
-                st.write(f"**Hint level:** {pipeline.LEVELS[S['level']]} · phase: {S['phase']} · wrong fixes: "
-                         f"{S['wrong_fixes']} · confused signals: {S['confused']} · answer leaks blocked: {S['leaks_blocked']}")
-                if diag.get("ladder_replaced"):
-                    st.write(f"**Hints replaced by the leak guard:** {', '.join(diag['ladder_replaced'])}")
-                if S["events"]:
-                    st.write("**Adaptation trail:**")
-                    st.markdown("\n".join(f"{i}. {e}" for i, e in enumerate(S["events"], 1)))
-            st.caption(f"Boxes: {ss.tx.get('box_note', 'model boxes')}")
     with c2:
-        if diag["all_correct"]:
-            st.success("Every line checks out. Well done! 🎉")
+        if diag["all_correct"] or S["solved"]:
+            stamp(fresh=not S.get("_stamped"), what=T["correct_msg"] if diag["all_correct"] else "")
+            S["_stamped"] = True
         for i, m in enumerate(S["messages"]):
-            with st.chat_message("assistant" if m["role"] == "tutor" else "user", avatar="🧑‍🏫" if m["role"] == "tutor" else "🧒"):
-                st.markdown(m["content"])
-                if voice and m["role"] == "tutor" and i == len(S["messages"]) - 1:
-                    audio = speak(m["content"], lang)
-                    if audio:
-                        st.audio(audio, format="audio/mp3", autoplay=True)
+            role = "tutor" if m["role"] == "tutor" else "student"
+            with st.container(key=f"msg_{role}_{i}"):
+                with st.chat_message("assistant" if role == "tutor" else "user",
+                                     avatar=":material/school:" if role == "tutor" else ":material/edit:"):
+                    st.markdown(m["content"])
+                    if voice and role == "tutor" and i == len(S["messages"]) - 1:
+                        audio = speak(m["content"], lang)
+                        if audio:
+                            st.audio(audio, format="audio/mp3", autoplay=True)
         if S["solved"]:
-            if S.get("_celebrate", True):
-                st.balloons()
-                S["_celebrate"] = False
-            st.caption(f"Student profile this time: **{S.get('profile')}**")
             if S.get("awaiting_explain"):                    # explain-back, supported students only
-                note = st.chat_input("In one line: why did that line go wrong?")
+                note = st.chat_input(T["chat_explain"])
                 if note:
                     S["messages"].append({"role": "student", "content": note})
                     S["messages"].append({"role": "tutor", "content": pipeline.record_explanation(S, note, lang)})
                     remember(student, diag.get("misconception", ""), True, S["level"] + 1, note=note)
                     st.rerun()
         elif not diag["all_correct"]:
-            msg = st.chat_input("Reply, ask, or type your corrected line" if S["phase"] == "fix"
-                                else "Carry on: type your next line or your final answer")
+            msg = st.chat_input(T["chat_fix"] if S["phase"] == "fix" else T["chat_final"])
             if msg:
                 S["messages"].append({"role": "student", "content": msg})
-                with st.spinner("Thinking…"):
+                with st.spinner(T["thinking"]):
                     try:
                         out = pipeline.tutor_turn(S, msg, lang)
                     except Exception as e:  # noqa: BLE001
@@ -213,8 +430,34 @@ elif ss.stage == "tutor":
         S["roadmap"] = {"chapter": ch, "gap": gap, "reason": why}
     R = S["roadmap"]
     if R["chapter"]:
-        with st.expander("🗺️ Kahan se aaya, kahan jayega: where this comes from and where it leads"):
-            st.graphviz_chart(roadmap.dot(R["chapter"], R["gap"]))
+        with st.expander(T["road_title"], icon=":material/route:"):
             st.markdown(roadmap.sentence(lang, R["chapter"], R["gap"], R["reason"]))
-            st.caption("🔴 this chapter · 🟠 where the gap comes from (and other prerequisites) · "
-                       "🟢 what it unlocks in Class 11–12 (JEE / Commerce)")
+            st.graphviz_chart(roadmap.dot(R["chapter"], R["gap"], focus=True))
+            keys = ["ch", "gap", "pre", "next"] if R["gap"] else ["ch", "pre", "next"]
+            names = dict(zip(["ch", "gap", "pre", "next"], T["legend"]))
+            st.markdown('<div class="gp-legend">' + "".join(f'<span><i class="{k}"></i>{names[k]}</span>' for k in keys)
+                        + "</div>", unsafe_allow_html=True)
+
+    # for the teacher (and for Stage 2): how the tutor decided, in plain words
+    with st.expander("Teacher view: how it decided", icon=":material/fact_check:"):
+        ref = S["ref"]
+        st.markdown(f"**Reference answer** {', '.join(ref['answers'])} · "
+                    f"{'verified by SymPy' if ref.get('verified_by_sympy') else 'from the model, not symbolically verified'}")
+        st.dataframe(pd.DataFrame([{"line": c.line_no, "student wrote": c.text, "SymPy": c.status, "why": c.detail}
+                                   for c in diag["checks"]]), hide_index=True, width="stretch")
+        if not diag["all_correct"]:
+            st.markdown(f"**First error** line {diag['first_error_line']} · confidence {diag['confidence']}  \n"
+                        f"**Misconception** {diag.get('misconception', '')} ({diag.get('error_type', '')})  \n"
+                        f"**Note** {diag.get('teacher_note', '')}")
+            st.markdown(f"**Hint** {HINT_NAMES[pipeline.LEVELS[S['level']]]} · phase {S['phase']} · wrong fixes "
+                        f"{S['wrong_fixes']} · confused {S['confused']} · leaks blocked {S['leaks_blocked']}"
+                        + (f" · profile {S['profile']}" if S.get("profile") else ""))
+            if diag.get("ladder_replaced"):
+                st.markdown("**Hints replaced by the leak guard** "
+                            + ", ".join(HINT_NAMES[k] for k in diag["ladder_replaced"]))
+            if S["events"]:
+                trail = [re.sub(r"L\d_\w+", lambda m: "hint " + HINT_NAMES[m.group(0)], e) for e in S["events"]]
+                st.markdown("**Adaptation trail**\n\n" + "\n".join(f"{i}. {e}" for i, e in enumerate(trail, 1)))
+        st.markdown(f'<p class="gp-teacher">Boxes: {ss.tx.get("box_note", "model boxes")} · Model: '
+                    f'{llm.PROVIDER} / {llm.MODELS[llm.PROVIDER]}{" · demo mode (cached)" if llm.DEMO_MODE else ""}</p>',
+                    unsafe_allow_html=True)
