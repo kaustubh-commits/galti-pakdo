@@ -1,0 +1,114 @@
+"""Tutor-flow tests: leak guard, diagnosis rules and the fix -> final-answer flow.
+
+The LLM is replaced by a stub, so these run offline and cost no quota.
+"""
+import pytest
+
+from tutor import pipeline as p
+
+AMAN_REF = {"target": "x", "answers": ["0", "3"], "givens": {}}
+RIYA_REF = {"target": "a20", "answers": ["98"], "givens": {"a": "3", "d": "5", "n": "20"}}
+
+
+# ---------------------------------------------------------------- leak guard
+@pytest.mark.parametrize("reply", [
+    "Zara x = 0 ko original equation mein put karke check karo.",      # Aman's model-written L2
+    "3x(x - 3) = 0 se x = 0 aur x = 3 milta hai.",                      # 'different numbers', same roots
+    "Try writing 2x(x-3) = 0.",                                          # the corrected line itself
+    "The answer is 3.",
+])
+def test_leak_guard_blocks_aman_leaks(reply):
+    assert p.leaks_answer(reply, AMAN_REF, missing=["0"])
+
+
+@pytest.mark.parametrize("reply", [
+    "Line 2 mein aapne dono sides x se divide kiya, kya yeh safe hai?",
+    "Agar x^2 = 5x ho, toh x ki kitni values aani chahiye?",            # parallel problem, different roots
+    "Your line says x = 3. Is that the only value that works?",          # x = 3 is the student's own value
+])
+def test_leak_guard_allows_real_hints(reply):
+    assert not p.leaks_answer(reply, AMAN_REF, missing=["0"])
+
+
+def test_leak_guard_blocks_single_final_value():
+    assert p.leaks_answer("So the 20th term is 98.", RIYA_REF, missing=["98"])
+    assert not p.leaks_answer("To find the 5th term we use a + 4d = 18.", RIYA_REF, missing=["98"])
+
+
+# ---------------------------------------------------------------- diagnosis
+def _fake_diag(monkeypatch, ladder, chosen=2):
+    monkeypatch.setattr(p, "ask_json", lambda *a, **k: {
+        "first_error_line": chosen, "misconception": "divided by x", "teacher_note": "",
+        "ladder": dict(ladder), "praise_specific": "Good start.", "challenge": "Solve 3x^2 = 12x."})
+
+
+AMAN_LINES = [{"text": "2x^2 = 6x", "sympy": "2*x**2 = 6*x"},
+              {"text": "2x = 6 (divide by x)", "sympy": "2*x = 6"},
+              {"text": "x = 3", "sympy": "x = 3"}]
+
+
+def test_diagnose_screens_leaky_hints(monkeypatch):
+    ladder = {k: "Look again at line 2. What did you do?" for k in p.LEVELS}
+    ladder["L2_check"] = "Put x = 0 into the original equation."
+    _fake_diag(monkeypatch, ladder)
+    d = p.diagnose("Solve 2x^2 = 6x", AMAN_LINES, AMAN_REF, "English")
+    assert d["first_error_line"] == 2 and d["confidence"] == "high"
+    assert d["ladder_replaced"] == ["L2_check"]
+    assert d["ladder"]["L2_check"] == p.SAFE_LADDER["English"]["L2_check"]
+    assert d["student_values"] == ["3"] and d["missing"] == ["0"]
+
+
+def test_diagnose_never_accepts_a_line_sympy_proved_correct(monkeypatch):
+    _fake_diag(monkeypatch, {k: "hint" for k in p.LEVELS}, chosen=1)   # LLM blames correct line 1
+    d = p.diagnose("Solve 2x^2 = 6x", AMAN_LINES, AMAN_REF, "English")
+    assert d["first_error_line"] == 2
+
+
+def test_right_final_answer_with_unreadable_middle_line_is_not_blamed(monkeypatch):
+    monkeypatch.setattr(p, "ask_json", lambda *a, **k: pytest.fail("should not ask the LLM to blame a line"))
+    lines = [{"text": "x^2 - 5x + 6 = 0", "sympy": "x**2 - 5*x + 6 = 0"},
+             {"text": "factorise kiya", "sympy": "factorise kiya"},
+             {"text": "x = 2, 3", "sympy": "x = 2, 3"}]
+    d = p.diagnose("Solve x^2 - 5x + 6 = 0", lines, {"target": "x", "answers": ["2", "3"], "givens": {}}, "English")
+    assert d["all_correct"]
+
+
+# ---------------------------------------------------------------- tutoring flow
+def _aman_state(monkeypatch):
+    _fake_diag(monkeypatch, {k: f"hint {k}" for k in p.LEVELS})
+    d = p.diagnose("Solve 2x^2 = 6x", AMAN_LINES, AMAN_REF, "Hinglish")
+    return p.new_state("Solve 2x^2 = 6x", AMAN_LINES, AMAN_REF, d)
+
+
+def test_fixing_the_line_then_reaching_the_answer(monkeypatch):
+    s = _aman_state(monkeypatch)
+    out = p.tutor_turn(s, "2x^2 - 6x = 0", "Hinglish")               # decided by SymPy, no LLM
+    assert not out["solved"] and s["phase"] == "final"
+    out = p.tutor_turn(s, "x = 0, 3", "Hinglish")
+    assert out["solved"] and s["profile"] == "quick"
+
+
+def test_lost_root_is_progress_and_does_not_escalate(monkeypatch):
+    s = _aman_state(monkeypatch)
+    out = p.tutor_turn(s, "x = 0 bhi ho sakta hai?", "Hinglish")
+    assert "👏" in out["reply"] and s["level"] == 0 and s["wrong_fixes"] == 0
+    assert s["missing"] == []
+
+
+def test_confused_student_gets_deeper_help(monkeypatch):
+    s = _aman_state(monkeypatch)
+    monkeypatch.setattr(p, "ask_json", lambda *a, **k: {"intent": "confused", "proposed_fix": "", "reply": "Socho."})
+    p.tutor_turn(s, "samajh nahi aaya", "Hinglish")
+    p.tutor_turn(s, "x = 3", "Hinglish")                               # repeats the old answer: wrong
+    assert s["level"] == 2 and s["confused"] == 1 and s["wrong_fixes"] == 1
+    out = p.tutor_turn(s, "2x(x-3) = 0", "Hinglish")
+    out = p.tutor_turn(s, "x = 0, 3", "Hinglish")
+    assert out["solved"] and s["profile"] == "needed support"
+    assert any("samajh nahi aaya" in e for e in s["events"])
+
+
+def test_tutor_reply_that_leaks_is_replaced(monkeypatch):
+    s = _aman_state(monkeypatch)
+    monkeypatch.setattr(p, "ask_json", lambda *a, **k: {"intent": "other", "proposed_fix": "", "reply": "Check x = 0!"})
+    out = p.tutor_turn(s, "hmm", "Hinglish")
+    assert "x = 0" not in out["reply"] and s["leaks_blocked"] == 1
