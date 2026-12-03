@@ -19,9 +19,9 @@ load_dotenv()
 
 PROVIDER = os.getenv("LLM_PROVIDER", "gemini").lower()  # gemini | openai | anthropic
 MODELS = {
-    "gemini": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
+    "gemini": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
     "openai": os.getenv("OPENAI_MODEL", "gpt-4o"),
-    "anthropic": os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
+    "anthropic": os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5"),
 }
 CACHE_DIR = Path(os.getenv("CACHE_DIR", Path(__file__).resolve().parent.parent / "cache"))
 DEMO_MODE = os.getenv("DEMO_MODE", "0") == "1"

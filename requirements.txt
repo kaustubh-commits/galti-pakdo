@@ -1,10 +1,14 @@
-streamlit>=1.40
-sympy>=1.13
-pillow>=10.1
-pandas
-python-dotenv
-gTTS
-google-genai
+# Pinned to the versions the demo was built and tested with (Python 3.13).
+streamlit==1.68.0
+sympy==1.14.0
+pillow==13.0.0
+numpy==2.5.5
+pandas==3.1.2
+python-dotenv==1.2.4
+gTTS==2.5.4
+google-genai==3.7.0
+# dev / tests
+pytest==9.2.0
 # optional, only if you switch LLM_PROVIDER:
 # openai
 # anthropic

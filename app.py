@@ -40,7 +40,7 @@ with st.sidebar:
         for p in past[-5:]:
             st.write(f"- {p['misconception']} ({'fixed' if p['fixed_by_self'] else 'not yet'}, {p['hints_used']} hints)")
 
-    if st.button("↺ New question", use_container_width=True):
+    if st.button("↺ New question", width="stretch"):
         for k in ["stage", "img", "jpeg", "tx", "state", "ref"]:
             ss.pop(k, None)
         st.rerun()
@@ -75,11 +75,11 @@ elif ss.stage == "confirm":
             "We show you exactly what we read, so we check *your* thinking, not a corrected copy.")
     c1, c2 = st.columns([1, 1])
     with c1:
-        st.image(draw_boxes(ss.img, ss.tx["lines"]), use_container_width=True)
+        st.image(draw_boxes(ss.img, ss.tx["lines"]), width="stretch")
     with c2:
         q = st.text_area("Question", ss.tx.get("question", ""), height=80)
         df = pd.DataFrame([{"line": ln["line_no"], "you wrote": ln["text"], "maths": ln["sympy"]} for ln in ss.tx["lines"]])
-        edited = st.data_editor(df, num_rows="dynamic", use_container_width=True, hide_index=True,
+        edited = st.data_editor(df, num_rows="dynamic", width="stretch", hide_index=True,
                                 column_config={"line": st.column_config.NumberColumn(disabled=True),
                                                "maths": st.column_config.TextColumn(help="Machine-readable form used by the checker")})
         if st.button("✅ Yes, this is what I wrote, check it", type="primary"):
@@ -129,7 +129,7 @@ elif ss.stage == "tutor":
             st.write(f"**Reference answer(s):** {', '.join(S['ref']['answers'])} "
                      f"({'verified by SymPy' if S['ref'].get('verified_by_sympy') else 'from LLM, not symbolically verified'})")
             st.dataframe(pd.DataFrame([{"line": c.line_no, "student wrote": c.text, "SymPy": c.status, "why": c.detail}
-                                       for c in diag["checks"]]), hide_index=True, use_container_width=True)
+                                       for c in diag["checks"]]), hide_index=True, width="stretch")
             if not diag["all_correct"]:
                 st.write(f"**First error:** line {diag['first_error_line']} · confidence **{diag['confidence']}**")
                 st.write(f"**Misconception:** {diag.get('misconception','')} ({diag.get('error_type','')})")
