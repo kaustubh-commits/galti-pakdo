@@ -1,0 +1,15 @@
+{
+  "first_error_line": 2,
+  "error_type": "lost_solution",
+  "misconception": "divided both sides by x and lost the root x = 0",
+  "teacher_note": "The student divided both sides of the quadratic equation by the variable x, which eliminates the root where x = 0 and reduces the degree of the equation.",
+  "ladder": {
+    "L1_point": "Line 2 mein aapne dono sides x se divide kiya, kya variable ko divide karna safe hai?",
+    "L2_check": "Zara x = 0 ko original equation 2x^2 = 6x mein put karke check karo ki LHS aur RHS equal aate hain kya.",
+    "L3_concept": "Quadratic equations ke do roots hote hain. Variable ko cancel karne se hum ek root kho dete hain, isliye saare terms ko ek side lekar common nikalna chahiye.",
+    "L4_simpler": "Agar hamare paas x^2 = 5x ho, toh kya aap isse solve karke bata sakte hain ki x ki kitni values aani chahiye?",
+    "L5_example": "Jaise 3x^2 = 9x ko solve karne ke liye sabhi terms ko ek taraf laate hain: 3x^2 - 9x = 0, phir 3x common nikal kar 3x(x - 3) = 0 likhte hain jisse x = 0 aur x = 3 milta hai. Ab aap apne question mein yeh method try karo beta!"
+  },
+  "praise_specific": "Beta, aapne line 1 bilkul sahi likhi hai aur 3 ekdum correct solution nikala hai!",
+  "challenge": "Ab is question ko try karo: 3x^2 = 12x. Dekhte hain aap dono values nikal paate ho ya nahi!"
+}

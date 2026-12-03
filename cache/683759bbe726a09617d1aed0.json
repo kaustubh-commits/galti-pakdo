@@ -1,0 +1,19 @@
+{
+  "target": "a20",
+  "question_sympy": "",
+  "givens": {
+    "a": "3",
+    "d": "5",
+    "n": "20"
+  },
+  "answers": [
+    "98"
+  ],
+  "solution_outline": [
+    "Identify the first term a = 3 from the arithmetic progression.",
+    "Calculate the common difference d = 8 - 3 = 5.",
+    "Use the nth term formula for an AP: an = a + (n - 1)d.",
+    "Substitute a = 3, d = 5, and n = 20 into the formula.",
+    "Calculate a20 = 3 + (20 - 1)*5 = 3 + 19*5 = 3 + 95 = 98."
+  ]
+}

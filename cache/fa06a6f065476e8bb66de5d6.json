@@ -1,0 +1,15 @@
+{
+  "first_error_line": 2,
+  "error_type": "wrong_formula",
+  "misconception": "used a + nd instead of a + (n-1)d",
+  "teacher_note": "The student used the formula for the nth term as a + nd instead of the correct formula a + (n - 1)d, using 20 instead of 19 for the coefficient of d.",
+  "ladder": {
+    "L1_point": "Look at line 2; when finding the 20th term, what number should be multiplied with d?",
+    "L2_check": "Try finding the 3rd term using your formula, and check if it matches the actual 3rd term in the given AP.",
+    "L3_concept": "Remember that the first term has zero common differences added to it, the second term has one, and the nth term always has one less than n. What should you multiply d by for the 20th term?",
+    "L4_simpler": "If you wanted to find the 2nd term of the AP 3, 8, 13 using the formula, what would you multiply d by?",
+    "L5_example": "To find the 5th term, we use a + (5 - 1)d = a + 4d. Can you use this pattern to rewrite line 2 for the 20th term?"
+  },
+  "praise_specific": "You correctly identified the first term and the common difference in the beginning!",
+  "challenge": "Find the term of the AP 3, 8, 13 that equals 248."
+}

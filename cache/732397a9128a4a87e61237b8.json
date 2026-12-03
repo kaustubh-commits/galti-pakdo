@@ -1,0 +1,15 @@
+{
+  "target": "x",
+  "question_sympy": "2*x**2 = 6*x",
+  "givens": {},
+  "answers": [
+    "0",
+    "3"
+  ],
+  "solution_outline": [
+    "Move all terms to one side: 2*x**2 - 6*x = 0",
+    "Factor out the common term: 2*x*(x - 3) = 0",
+    "Set each factor equal to zero: 2*x = 0 or x - 3 = 0",
+    "Solve for x to get the roots: x = 0 and x = 3"
+  ]
+}

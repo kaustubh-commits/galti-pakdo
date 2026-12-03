@@ -1,0 +1,14 @@
+{
+  "target": "x",
+  "question_sympy": "x**2 - 5*x + 6 = 0",
+  "givens": {},
+  "answers": [
+    "2",
+    "3"
+  ],
+  "solution_outline": [
+    "Factor the quadratic equation x^2 - 5x + 6 = 0 into (x - 2)(x - 3) = 0.",
+    "Set each factor equal to zero: x - 2 = 0 and x - 3 = 0.",
+    "Solve for x to get the roots x = 2 and x = 3."
+  ]
+}
