@@ -120,16 +120,15 @@ def test_sentence_names_where_it_comes_from_and_where_it_goes(lang):
 def test_dot_marks_chapter_gap_and_future():
     src = r.dot("c10_quadratic_equations", "c9_polynomials")
     assert f'c10_quadratic_equations [label="Quadratic Equations\\nClass 10 · Ch 4", fillcolor="{r.INK}"' in src
-    assert f'c9_polynomials [label="Polynomials\\nClass 9 · Ch 2", fillcolor="{r.RED_WASH}", fontcolor="{r.RED_PEN}"' in src
-    assert f'jee_complex_numbers [label="Complex Numbers\\nJEE · Class 11–12", fillcolor="{r.INK_WASH}"' in src
+    assert f'c9_polynomials [label="Polynomials\\nClass 9 · Ch 2", fillcolor="{r.AMBER_WASH}", fontcolor="{r.AMBER}"' in src
+    assert f'jee_complex_numbers [label="Complex Numbers\\nJEE · Class 11–12", fillcolor="{r.GREEN_WASH}"' in src
     assert f'c9_statistics [label="Statistics\\nClass 9 · Ch 12", fillcolor="{r.PAPER}"' in src   # unrelated: faded
 
 
-def test_red_pen_only_marks_the_gap():
+def test_amber_marks_only_the_gap_and_nothing_is_red():
     src = r.dot("c10_quadratic_equations", "c9_polynomials")
-    assert src.count(r.RED_PEN) == 2          # the gap node's text and outline, nothing else
-    assert r.RED_PEN not in r.dot("c10_quadratic_equations", None)
-    assert r.RED_PEN not in r.dot(streams=("class9", "class10"))
+    assert src.count(r.AMBER_LINE) == 1 and "#c62828" not in src     # red is for mistakes on the page only
+    assert r.AMBER_LINE not in r.dot("c10_quadratic_equations", None)
 
 
 def test_focused_graph_draws_only_the_path():

@@ -6,7 +6,7 @@ import pytest
 
 from tutor import pipeline as p
 
-AMAN_REF = {"target": "x", "answers": ["0", "3"], "givens": {}}
+AMAN_REF = {"target": "x", "answers": ["0", "3"], "givens": {}, "question_sympy": "2*x**2 = 6*x"}
 RIYA_REF = {"target": "a20", "answers": ["98"], "givens": {"a": "3", "d": "5", "n": "20"}}
 
 
@@ -141,9 +141,9 @@ def test_wrong_pick_means_not_quick_and_asks_to_explain(monkeypatch):
     p.tutor_turn(s, "2x(x-3) = 0", "Hinglish")
     out = p.tutor_turn(s, "x = 0, 3", "Hinglish")
     assert out["solved"] and s["profile"] == "needed support"
-    assert s["awaiting_explain"] and "ek line mein" in out["reply"].lower()
+    from tutor import ending
+    assert ending.activity(s) == "bonus"                     # a wrong pick ends with a bonus question
     assert "notebook" in p.record_explanation(s, "x se divide karne se x = 0 kho gaya", "Hinglish")
-    assert not s["awaiting_explain"]
 
 
 def test_quick_student_is_not_asked_to_explain(monkeypatch):

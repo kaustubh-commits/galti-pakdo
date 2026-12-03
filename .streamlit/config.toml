@@ -5,16 +5,17 @@
 [theme]
 base = "light"
 primaryColor = "#1e3a8a"            # blue ball-pen ink: buttons, selection, focus
-backgroundColor = "#f7f4ee"         # notebook paper
-secondaryBackgroundColor = "#efe9df"
-textColor = "#1f1b16"               # graphite
-borderColor = "#e2dacb"
+backgroundColor = "#fbf3dc"         # cream notebook paper
+secondaryBackgroundColor = "#f3e7c4"
+textColor = "#2a2418"               # graphite
+borderColor = "#e3d3a6"
 linkColor = "#1e3a8a"
 redColor = "#c62828"                # the teacher's red pen: mistakes only
 blueColor = "#1e3a8a"
-greenColor = "#2f6b3a"
+greenColor = "#256b2a"                # right / done
+orangeColor = "#9a5b00"               # hints
 codeTextColor = "#1f1b16"
-codeBackgroundColor = "#efe9df"
+codeBackgroundColor = "#f3e7c4"
 baseRadius = "8px"
 showWidgetBorder = true
 # Mukta is an Indian type family drawn for Latin AND Devanagari, so English,
@@ -27,8 +28,8 @@ headingFontWeights = [500, 500, 500, 500, 500, 500]
 headingFontSizes = ["2rem", "1.5rem", "1.25rem", "1.125rem", "1rem", "1rem"]
 
 [theme.sidebar]
-backgroundColor = "#f1ece2"
-secondaryBackgroundColor = "#e9e2d5"
+backgroundColor = "#f5e8c4"
+secondaryBackgroundColor = "#ecdcae"
 
 [client]
 toolbarMode = "minimal"             # no "Deploy" / developer menu for students

@@ -174,9 +174,11 @@ def sentence(lang: str, chapter: str, gap: str | None, reason: str) -> str:
 # ---------------------------------------------------------------- picture
 # Notebook palette (matches .streamlit/config.toml): paper, graphite, blue ink, and the
 # teacher's red pen, which marks only where the mistake comes from.
-PAPER, CARD, HAIR, GRAPHITE, MUTED = "#f7f4ee", "#fdfbf7", "#d8cfbf", "#1f1b16", "#7b7266"
-INK, INK_WASH, RED_PEN, RED_WASH = "#1e3a8a", "#e8edf7", "#c62828", "#fbeaea"
-STREAM_FILL = {"class9": CARD, "class10": "#f3eee4", "jee": INK_WASH, "commerce": "#edf1ea"}
+PAPER, CARD, HAIR, GRAPHITE, MUTED = "#fbf3dc", "#fffaf0", "#d9c79a", "#2a2418", "#6f6249"
+INK, INK_WASH = "#1e3a8a", "#e7edf9"                       # you are here
+AMBER, AMBER_LINE, AMBER_WASH = "#8a5200", "#e0a526", "#fdedc8"   # where the gap comes from
+GREEN, GREEN_WASH = "#256b2a", "#e2f0df"                   # what it unlocks
+STREAM_FILL = {"class9": CARD, "class10": "#f6ecd2", "jee": INK_WASH, "commerce": GREEN_WASH}
 FONT = "Mukta, Helvetica, sans-serif"
 
 
@@ -190,9 +192,9 @@ def dot(chapter: str | None = None, gap: str | None = None, streams: tuple[str, 
         focus: bool = False) -> str:
     """Graphviz source.
 
-    With `chapter`: the chapter in blue ink (you are here), the gap source circled in red
-    pen (where the mistake comes from), other prerequisites on paper, what it unlocks with
-    a blue-ink outline, the rest faded. `focus=True` draws only that path, so the few
+    With `chapter`: the chapter in blue ink (you are here), the gap source in amber (where
+    the mistake comes from), other prerequisites on paper, what it unlocks in green, the
+    rest faded. `focus=True` draws only that path, so the few
     nodes that matter are big enough to read. Without `chapter`: the map, by stream.
     """
     data = load()
@@ -224,18 +226,18 @@ def dot(chapter: str | None = None, gap: str | None = None, streams: tuple[str, 
             elif i == chapter:
                 attrs = f'fillcolor="{INK}", fontcolor="white", color="{INK}", penwidth=2'
             elif i == gap:
-                attrs = f'fillcolor="{RED_WASH}", fontcolor="{RED_PEN}", color="{RED_PEN}", penwidth=2.5'
+                attrs = f'fillcolor="{AMBER_WASH}", fontcolor="{AMBER}", color="{AMBER_LINE}", penwidth=2.5'
             elif i in before:
                 attrs = f'fillcolor="{CARD}", color="{MUTED}"'
             elif i in after:
-                attrs = f'fillcolor="{INK_WASH}", fontcolor="{INK}", color="{INK}", penwidth=1.5'
+                attrs = f'fillcolor="{GREEN_WASH}", fontcolor="{GREEN}", color="{GREEN}", penwidth=1.5'
             else:
-                attrs = f'fillcolor="{PAPER}", fontcolor="#c9c0b2", color="#e8e1d4"'
+                attrs = f'fillcolor="{PAPER}", fontcolor="#c4b58f", color="#eadcb5"'
             out.append(f'    {i} [label="{_node_text(n)}", {attrs}];')
         out.append('  }')
     for a, b in data["edges"]:
         if a in keep and b in keep:
             on = chapter is None or (a in lit and b in lit)
-            out.append(f'  {a} -> {b} [color="{MUTED if on else "#ebe4d8"}"];')
+            out.append(f'  {a} -> {b} [color="{MUTED if on else "#eadcb5"}"];')
     out.append('}')
     return "\n".join(out)

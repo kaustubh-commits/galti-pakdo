@@ -15,7 +15,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from tutor import graphs, llm, pipeline, roadmap, verify
+from tutor import ending, graphs, llm, pipeline, roadmap, verify
 from tutor.media import draw_boxes, load_memory, load_photo, remember, speak
 
 st.set_page_config(page_title="Galti Pakdo · Seekho maths tutor", page_icon=":material/ink_pen:", layout="wide")
@@ -24,6 +24,7 @@ SAMPLES = Path(__file__).parent / "samples"
 # ---------------------------------------------------------------- copy, in the student's language
 UI = {
     "English": {
+        "chat_bonus": "Your answer to the bonus question", "chat_learned": "What did you learn, in your own words", "bonus_res": {"right": "bonus right", "right after hint": "bonus right after a hint", "saw the method": "bonus: saw the method"},
         "hint": "hint",
         "nav": ["Tutor", "Meri Copy"],
         "graph_title": "Graph se dekho", "graph_btn": "Show graph",
@@ -67,6 +68,7 @@ UI = {
         "map_note": "An arrow means “is needed for”. NCERT rationalised syllabus",
     },
     "Hinglish": {
+        "chat_bonus": "Bonus sawaal ka answer likho", "chat_learned": "Kya seekha, apne shabdon mein", "bonus_res": {"right": "bonus sahi", "right after hint": "bonus hint ke baad sahi", "saw the method": "bonus: tarika dekha"},
         "hint": "hint",
         "nav": ["Tutor", "Meri Copy"],
         "graph_title": "Graph se dekho", "graph_btn": "Graph dikhao",
@@ -110,6 +112,7 @@ UI = {
         "map_note": "Teer ka matlab: “iske liye zaroori hai”. NCERT rationalised syllabus",
     },
     "हिंदी": {
+        "chat_bonus": "बोनस प्रश्न का उत्तर लिखिए", "chat_learned": "क्या सीखा, अपने शब्दों में", "bonus_res": {"right": "बोनस सही", "right after hint": "बोनस संकेत के बाद सही", "saw the method": "बोनस: तरीका देखा"},
         "hint": "संकेत",
         "nav": ["ट्यूटर", "मेरी कॉपी"],
         "graph_title": "ग्राफ़ से देखिए", "graph_btn": "ग्राफ़ दिखाइए",
@@ -167,9 +170,16 @@ T = UI[ss.get("lang", "English")]
 # tutor's side of the chat). 4px spacing grid; one easing curve.
 st.markdown("""
 <style>
-:root { --paper:#f7f4ee; --card:#fdfbf7; --raised:#efe9df; --hair:#e2dacb; --graphite:#1f1b16;
-        --secondary:#5e554a; --muted:#7b7266; --ink:#1e3a8a; --ink-wash:#e8edf7; --red-pen:#c62828;
-        --red-wash:#fbeaea; --margin:#e3a7a2; --ease:cubic-bezier(0.22,1,0.36,1); }
+/* cream notebook paper; ink blue = the student and the controls; green = right / done;
+   amber = hints; red = mistakes only */
+:root { --paper:#fbf3dc; --card:#fffaf0; --raised:#f3e7c4; --hair:#e3d3a6; --graphite:#2a2418;
+        --secondary:#574b36; --muted:#6f6249; --ink:#1e3a8a; --ink-wash:#e7edf9; --ink-line:#9fb3e0;
+        --green:#256b2a; --green-wash:#e2f0df; --amber:#9a5b00; --amber-line:#e0a526; --amber-wash:#fdedc8;
+        --red-pen:#c62828; --red-wash:#fbe7e4; --margin:#e3a7a2; --ease:cubic-bezier(0.22,1,0.36,1); }
+/* faint ruled lines on the page, like a copy */
+[data-testid="stMain"] { background-color:var(--paper);
+    background-image:repeating-linear-gradient(to bottom, transparent 0 31px, rgba(30,58,138,0.10) 31px 32px); }
+h1 { color:var(--ink) !important; }
 [data-testid="stDecoration"] { display:none; }
 .block-container { padding-top:32px; padding-bottom:64px; max-width:1440px; }
 h1 { font-weight:500; letter-spacing:-0.01em; margin-bottom:4px !important; }
@@ -185,8 +195,9 @@ p, li { line-height:1.55; }
 .gp-steps { display:flex; gap:24px; font-size:13px; color:var(--muted); margin:0 0 16px; }
 .gp-steps span { display:flex; gap:8px; align-items:baseline; }
 .gp-steps i { font-style:normal; font-family:'JetBrains Mono',monospace; font-size:12px; }
-.gp-steps .on { color:var(--ink); font-weight:500; }
-.gp-steps .done { color:var(--secondary); }
+.gp-steps span { padding:2px 10px; border-radius:999px; }
+.gp-steps .on { color:#fff; background:var(--ink); font-weight:500; }
+.gp-steps .done { color:var(--green); background:var(--green-wash); }
 .gp-sub { font-size:17px; color:var(--secondary); max-width:46rem; margin:0 0 24px; }
 
 /* the hero: the student's own page */
@@ -216,18 +227,21 @@ p, li { line-height:1.55; }
 
 /* chat: tutor on the margin side of the notebook, student on paper */
 [data-testid="stChatMessage"] { background:transparent; padding:8px 0 8px 16px; gap:12px; }
-[class*="st-key-msg_tutor"] [data-testid="stChatMessage"] { border-left:2px solid var(--margin); border-radius:0; }
-[class*="st-key-msg_student"] [data-testid="stChatMessage"] { background:var(--raised); border-radius:12px; padding:8px 16px; }
+[class*="st-key-msg_tutor"] [data-testid="stChatMessage"] { background:var(--ink-wash); border-left:3px solid var(--ink-line);
+    border-radius:4px 12px 12px 4px; padding:12px 16px; margin-bottom:8px; }
+[class*="st-key-msg_student"] [data-testid="stChatMessage"] { background:var(--card); border:1px solid var(--hair);
+    border-radius:12px; padding:8px 16px; margin-bottom:8px; }
+[class*="st-key-msg_student"] [data-testid="stChatMessage"] p { color:var(--ink); font-weight:500; }
 [data-testid="stChatMessage"] p { font-size:16px; }
 [data-testid="stChatMessage"] code { font-size:15px; }
 
 /* the success mark: blue ink, never red */
-.gp-stamp { display:flex; align-items:center; gap:16px; margin:0 0 16px; padding:8px 0 8px 16px;
-            border-left:2px solid var(--margin); }
+.gp-stamp { display:flex; align-items:center; gap:16px; margin:0 0 16px; padding:8px 16px;
+            background:var(--green-wash); border-radius:12px; }
 .gp-stamp svg { width:56px; height:44px; flex:none; }
-.gp-stamp path { fill:none; stroke:var(--ink); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
-.gp-stamp .seal { color:var(--ink); font-weight:600; font-size:20px; padding:4px 16px; border:2px solid var(--ink);
-                  border-radius:8px; outline:1px solid var(--ink); outline-offset:3px; transform:rotate(-5deg); }
+.gp-stamp path { fill:none; stroke:var(--green); stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+.gp-stamp .seal { color:var(--green); font-weight:600; font-size:20px; padding:4px 16px; border:2px solid var(--green);
+                  border-radius:8px; outline:1px solid var(--green); outline-offset:3px; transform:rotate(-5deg); }
 .gp-stamp .what { color:var(--secondary); font-size:15px; }
 .gp-stamp.fresh path { stroke-dasharray:90; stroke-dashoffset:90; animation:gp-draw 600ms var(--ease) 120ms forwards; }
 .gp-stamp.fresh .seal { opacity:0; animation:gp-in 400ms var(--ease) 500ms forwards; }
@@ -242,15 +256,33 @@ p, li { line-height:1.55; }
 .gp-legend span { display:flex; align-items:center; gap:8px; }
 .gp-legend i { width:16px; height:12px; border-radius:4px; display:inline-block; }
 .gp-legend .ch { background:var(--ink); }
-.gp-legend .gap { background:var(--red-wash); border:2px solid var(--red-pen); }
+.gp-legend .gap { background:var(--amber-wash); border:2px solid var(--amber-line); }
 .gp-legend .pre { background:var(--card); border:1px solid var(--muted); }
-.gp-legend .next { background:var(--ink-wash); border:1.5px solid var(--ink); }
+.gp-legend .next { background:var(--green-wash); border:1.5px solid var(--green); }
 .gp-teacher { font-size:14px; color:var(--secondary); }
 
 /* Meri Copy: one entry per finished question, like dated pages in a copy */
+/* graph panel = a hint: amber */
+.st-key-graph_panel { background:var(--amber-wash); border:1px solid var(--amber-line); border-radius:12px; padding:12px 16px; }
+.st-key-graph_panel strong { color:var(--amber); }
+
+/* the session ending: recap (red = where, amber = why, green = the right way), bonus, saved */
+.gp-recap { background:var(--card); border:1px solid var(--hair); border-radius:12px; padding:4px 16px; margin:8px 0 16px; }
+.gp-recap .row { display:grid; grid-template-columns:150px 1fr; gap:16px; padding:12px 0 12px 12px; border-left:3px solid; margin:8px 0; }
+.gp-recap .row + .row { border-top:1px solid var(--hair); }
+.gp-recap .where { border-left-color:var(--red-pen); } .gp-recap .where .k { color:var(--red-pen); }
+.gp-recap .why { border-left-color:var(--amber-line); } .gp-recap .why .k { color:var(--amber); }
+.gp-recap .method { border-left-color:var(--green); } .gp-recap .method .k { color:var(--green); }
+.gp-recap .k { font-weight:600; font-size:14px; } .gp-recap .v { font-size:15px; color:var(--graphite); }
+.gp-recap ol { margin:0; padding-left:20px; } .gp-recap code { background:transparent; color:var(--graphite); }
+.gp-bonus { background:var(--ink-wash); border:1px solid var(--ink-line); border-radius:12px; padding:12px 16px; margin:0 0 12px; color:var(--graphite); }
+.gp-bonus .k { font-size:12px; font-weight:600; color:var(--ink); letter-spacing:0.02em; }
+.gp-bonus .q { font-family:'JetBrains Mono',monospace; font-size:17px; color:var(--ink); margin-top:4px; }
+.gp-saved { background:var(--green-wash); color:var(--green); font-weight:600; border-radius:12px; padding:12px 16px; margin:8px 0 12px; }
+
 /* leak guard: no "view data" toolbar on the hint graph (the table would list the roots) */
 .st-key-graph_panel [data-testid="stElementToolbar"] { display:none !important; }
-.gp-entry { border-left:2px solid var(--margin); padding:4px 0 4px 16px; margin:0 0 20px; }
+.gp-entry { border-left:3px solid var(--green); padding:4px 0 4px 16px; margin:0 0 20px; }
 .gp-entry .when { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted); }
 .gp-entry .q { font-size:17px; color:var(--graphite); margin:2px 0; }
 .gp-entry .m { font-size:15px; color:var(--secondary); margin:0 0 4px; }
@@ -288,6 +320,95 @@ def stamp(fresh: bool, what: str) -> None:
     st.markdown(f"""<div class="gp-stamp{' fresh' if fresh else ''}">
       <svg viewBox="0 0 56 44" aria-hidden="true"><path d="M5 25 C 10 28, 15 33, 20 39 C 27 26, 38 13, 51 5"/></svg>
       <span class="seal">{T['stamp']}</span><span class="what">{what}</span></div>""", unsafe_allow_html=True)
+
+
+def chat_bubble(role: str, text: str, key: str, speak_it: bool = False) -> None:
+    role = "tutor" if role == "tutor" else "student"
+    with st.container(key=f"msg_{role}_{key}"):
+        with st.chat_message("assistant" if role == "tutor" else "user",
+                             avatar=":material/school:" if role == "tutor" else ":material/edit:"):
+            st.markdown(text)
+            if speak_it and role == "tutor":
+                audio = speak(text, ss.get("lang", "English"))
+                if audio:
+                    st.audio(audio, format="audio/mp3", autoplay=True)
+
+
+def save_session(S: dict) -> None:
+    """The session goes to Meri Copy only once its ending is done, and only once."""
+    E = S["end"]
+    if E.get("saved"):
+        return
+    d = S["diag"]
+    remember(ss.get("student", ""), d.get("misconception", "") if not d["all_correct"] else "", True,
+             S["level"] + 1, note=E.get("note", ""), question=S["question"], line=d.get("first_error_line"),
+             self_located=S.get("self_located"), bonus=E.get("result"))
+    E["saved"] = True
+    S["events"].append(f"session saved ({E['kind']}{': ' + E['result'] if E.get('result') else ''})")
+
+
+def session_ending(S: dict) -> None:
+    """recap -> activity (explain-back or a bonus question) -> saved -> next question."""
+    L = ss.get("lang", "English")
+    t = ending.TEXT[L]
+    E = S.setdefault("end", {"kind": ending.activity(S), "step": "activity", "log": [], "tries": 0})
+
+    R = ending.recap(S, L)                     # the method is revealed only now, after solving
+    rows = []
+    if R["where"][0]:
+        rows.append(("where", t["where"], f'{T["line"]} {R["where"][0]}&ensp;<code>{R["where"][1]}</code>'))
+    if R["why"]:
+        rows.append(("why", t["why"], R["why"]))
+    if R["method"]:
+        rows.append(("method", t["method"], "<ol>" + "".join(f"<li>{m}</li>" for m in R["method"]) + "</ol>"))
+    if rows:
+        st.markdown('<div class="gp-recap">' + "".join(
+            f'<div class="row {k}"><div class="k">{label}</div><div class="v">{v}</div></div>' for k, label, v in rows)
+            + "</div>", unsafe_allow_html=True)
+
+    if E["kind"] == "bonus":
+        E.setdefault("bonus", ending.make_bonus(S["ref"], seed=f"{S['question']}|bonus"))
+        b = E["bonus"]
+        st.markdown(f'<div class="gp-bonus"><div class="k">Bonus</div><div>{t["bonus_intro"]}</div>'
+                    f'<div class="q">{b["question"]}</div></div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<p class="gp-lead">{t["learned"]}</p>', unsafe_allow_html=True)
+    for i, (role, text) in enumerate(E["log"]):
+        chat_bubble(role, text, f"e{i}")
+
+    if E["step"] == "activity":
+        if E["kind"] == "bonus":
+            ans = st.chat_input(T["chat_bonus"], key="chat_bonus")
+            if ans:
+                E["log"].append(("student", ans))
+                if ending.check_bonus(b, ans):                     # SymPy decides
+                    E["result"] = "right" if E["tries"] == 0 else "right after hint"
+                    E["log"].append(("tutor", t["bonus_right"]))
+                    E["step"] = "saved"
+                elif E["tries"] == 0:
+                    E["tries"] = 1
+                    E["log"].append(("tutor", f'{t["bonus_wrong"]} {ending.hint(b, L)}'))
+                else:
+                    E["result"] = "saw the method"
+                    E["log"].append(("tutor", t["bonus_shown"] + "\n\n" + "  \n".join(f"`{x}`" for x in b["steps"])))
+                    E["step"] = "saved"
+                S["events"].append(f"bonus answer {ans}: {E.get('result', 'hint given')}")
+                st.rerun()
+        else:
+            note = st.chat_input(T["chat_learned"], key="chat_learned")
+            if note:
+                E["note"] = note
+                E["log"].append(("student", note))
+                E["log"].append(("tutor", pipeline.record_explanation(S, note, L)))
+                E["step"] = "saved"
+                st.rerun()
+    if E["step"] == "saved":
+        save_session(S)
+        st.markdown(f'<div class="gp-saved">{t["saved"]} ✓</div>', unsafe_allow_html=True)
+        if st.button(t["next"], type="primary", icon=":material/arrow_forward:", key="next_q"):
+            for k in ["stage", "img", "jpeg", "tx", "state", "ref", "pick"]:
+                ss.pop(k, None)
+            st.rerun()
 
 
 @st.dialog(T["map_title"], width="large")
@@ -342,7 +463,8 @@ if page == T["nav"][1]:
             meta = " · ".join(x for x in [
                 f'{T["found_line"]} {e["line"]}' if e.get("line") else "",
                 f'{e.get("hints_used", 0)} {T["hint"] if e.get("hints_used") == 1 else T["hints"]}', self_loc or "",
-                T["fixed_yes"] if e.get("fixed_by_self") else T["fixed_no"]] if x)
+                T["fixed_yes"] if e.get("fixed_by_self") else T["fixed_no"],
+                T["bonus_res"].get(e.get("bonus") or "", "")] if x)
             note = f'<div class="note">“{e["note"]}”</div>' if e.get("note") else ""
             st.markdown(f'<div class="gp-entry"><div class="when">{e.get("date", "")}</div>'
                         f'<div class="q">{e.get("question") or "—"}</div><div class="m">{e.get("misconception", "")}</div>'
@@ -438,8 +560,11 @@ elif ss.stage == "tutor":
     S = ss.state
     diag = S["diag"]
     stage_header(T["correct_title"] if diag["all_correct"] else T["solved_title"] if S["solved"] else T["tutor_title"])
-    c1, c2 = hero(ss.img)
-    with c1:
+
+    # 1. the student's page (hero). 2. the chat DIRECTLY under it, so the input is never pushed
+    # below the graph, the roadmap or the teacher view, whatever the self-locate outcome was.
+    photo = st.container() if ss.img.width / ss.img.height > 1.8 else st.columns([1, 1])[0]
+    with photo:
         if diag["all_correct"]:
             st.image(ss.img, width="stretch")
         elif diag["confidence"] == "low":   # SymPy proved nothing wrong: never point a red box
@@ -447,21 +572,28 @@ elif ss.stage == "tutor":
         else:
             label = T["box_found"] if S.get("self_located") else T["box"]
             st.image(draw_boxes(ss.img, S["lines"], diag["first_error_line"], label), width="stretch")
-    with c2:
+    work = st.columns([1.6, 1])[0]
+    with work:
         if diag["all_correct"] or S["solved"]:
             stamp(fresh=not S.get("_stamped"), what=T["correct_msg"] if diag["all_correct"] else "")
             S["_stamped"] = True
         for i, m in enumerate(S["messages"]):
-            role = "tutor" if m["role"] == "tutor" else "student"
-            with st.container(key=f"msg_{role}_{i}"):
-                with st.chat_message("assistant" if role == "tutor" else "user",
-                                     avatar=":material/school:" if role == "tutor" else ":material/edit:"):
-                    st.markdown(m["content"])
-                    if voice and role == "tutor" and i == len(S["messages"]) - 1:
-                        audio = speak(m["content"], lang)
-                        if audio:
-                            st.audio(audio, format="audio/mp3", autoplay=True)
-        # "Graph se dekho": the same mistake as a picture (unlocks at L2 / when confused / on request)
+            chat_bubble(m["role"], m["content"], f"m{i}", speak_it=voice and i == len(S["messages"]) - 1)
+        if not S["solved"] and not diag["all_correct"]:
+            msg = st.chat_input(T["chat_fix"] if S["phase"] == "fix" else T["chat_final"], key="chat_main")
+            if msg:
+                S["messages"].append({"role": "student", "content": msg})
+                with st.spinner(T["thinking"]):
+                    try:
+                        out = pipeline.tutor_turn(S, msg, lang)
+                    except Exception as e:  # noqa: BLE001
+                        out = {"reply": f"(Error talking to the model: {e})", "solved": False}
+                S["messages"].append({"role": "tutor", "content": out["reply"]})
+                st.rerun()
+        else:
+            session_ending(S)
+
+        # 3. "Graph se dekho": the same mistake as a picture (unlocks at L2 / when confused / on request)
         G = graphs.for_state(S, lang)
         if G and graphs.unlocked(S):
             with st.container(key="graph_panel"):
@@ -472,29 +604,6 @@ elif ss.stage == "tutor":
             if st.button(T["graph_btn"], icon=":material/show_chart:", key="graph_btn"):
                 S["graph_open"] = True
                 S["events"].append("asked to see the graph")
-                st.rerun()
-        if S["solved"]:
-            if S.get("awaiting_explain"):                    # explain-back, supported students only
-                note = st.chat_input(T["chat_explain"])
-                if note:
-                    S["messages"].append({"role": "student", "content": note})
-                    S["messages"].append({"role": "tutor", "content": pipeline.record_explanation(S, note, lang)})
-                    remember(student, diag.get("misconception", ""), True, S["level"] + 1, note=note,
-                             question=S["question"], line=diag.get("first_error_line"), self_located=S.get("self_located"))
-                    st.rerun()
-        elif not diag["all_correct"]:
-            msg = st.chat_input(T["chat_fix"] if S["phase"] == "fix" else T["chat_final"])
-            if msg:
-                S["messages"].append({"role": "student", "content": msg})
-                with st.spinner(T["thinking"]):
-                    try:
-                        out = pipeline.tutor_turn(S, msg, lang)
-                    except Exception as e:  # noqa: BLE001
-                        out = {"reply": f"(Error talking to the model: {e})", "solved": False}
-                S["messages"].append({"role": "tutor", "content": out["reply"]})
-                if out.get("solved") and not S.get("awaiting_explain"):   # else saved with the explanation
-                    remember(student, diag.get("misconception", ""), True, S["level"] + 1,
-                             question=S["question"], line=diag.get("first_error_line"), self_located=S.get("self_located"))
                 st.rerun()
 
     # "Kahan se aaya, kahan jayega": where this mistake comes from, where the idea leads.

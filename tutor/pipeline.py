@@ -527,8 +527,6 @@ def _success(state: dict, lang: str) -> dict:
     else:
         reply = m["solved_support"].format(praise=d.get("praise_specific", ""), trap=d.get("misconception", ""),
                                            lead=_lead(state, "solved_support"))
-        reply += m["explain"].format(n=d["first_error_line"])
-        state["awaiting_explain"] = True
     return {"reply": reply, "level": "solved", "solved": True}
 
 
