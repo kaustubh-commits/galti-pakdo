@@ -1,0 +1,198 @@
+"""Symbolic checking of a student's handwritten steps with SymPy.
+
+Core idea: every correct line of working must keep exactly the same answer set
+as the original problem. The first line whose answer set changes (a root is
+lost, a wrong value appears) is where the student's thinking broke.
+
+This is deterministic, so the LLM is never the only judge of "this line is wrong".
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+
+import sympy as sp
+from sympy.parsing.sympy_parser import (
+    convert_xor,
+    implicit_multiplication_application,
+    parse_expr,
+    standard_transformations,
+)
+
+TRANSFORMS = standard_transformations + (implicit_multiplication_application, convert_xor)
+
+
+@dataclass
+class LineCheck:
+    line_no: int
+    text: str
+    status: str  # "ok" | "wrong" | "unverifiable"
+    detail: str = ""
+    solutions: list = field(default_factory=list)
+
+
+def parse(s: str, names: tuple[str, ...] = ()):
+    """Parse 'lhs = rhs' into an Eq, or a plain expression.
+
+    `names` are multi-letter symbols (like a20, S_n) that must not be split into a*20.
+    """
+    import re
+    auto = re.findall(r"\b[A-Za-z]_?\w*\d\w*\b|\b[A-Za-z]_\w+\b", s)
+    local = {n: sp.Symbol(n) for n in (*names, *auto)}
+    s = s.strip().replace("−", "-").replace("×", "*").replace("÷", "/").replace("²", "^2")
+    if "=" in s:
+        lhs, rhs = s.split("=", 1)
+        return sp.Eq(parse_expr(lhs, local_dict=local, transformations=TRANSFORMS),
+                     parse_expr(rhs, local_dict=local, transformations=TRANSFORMS), evaluate=False)
+    return parse_expr(s, local_dict=local, transformations=TRANSFORMS)
+
+
+def answer_list(raw: str, target: str):
+    """Read final-answer lines like 'x = 2, 3' or 'x = 0 or x = 3' as a set of values."""
+    import re
+    t = raw.replace(" and ", ",").replace(" or ", ",").replace(";", ",")
+    parts = [p.strip() for p in t.split(",") if p.strip()]
+    if len(parts) < 2:
+        return None
+    vals = []
+    for p in parts:
+        p = re.sub(rf"^\s*{re.escape(target)}\s*=", "", p)
+        if "=" in p:
+            return None
+        vals.append(sp.nsimplify(parse(p)))
+    return sp.FiniteSet(*vals)
+
+
+def solution_set(eq, var: sp.Symbol):
+    """Real solution set of an equation for `var` (FiniteSet or None if not finite)."""
+    sols = sp.solveset(eq.lhs - eq.rhs, var, domain=sp.S.Reals)
+    return sols if isinstance(sols, sp.FiniteSet) else None
+
+
+def _num_equal(a, b, syms, trials=5) -> bool:
+    """Numeric spot-check that two expressions agree for random values."""
+    for _ in range(trials):
+        subs = {s: sp.Rational(random.randint(1, 50), random.randint(1, 7)) for s in syms}
+        try:
+            if abs(complex(sp.N((a - b).subs(subs)))) > 1e-9:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
+def check_lines(lines: list[str], target: str, reference: list[str],
+                givens: dict[str, str] | None = None) -> list[LineCheck]:
+    """Check each student line against the reference answer set.
+
+    lines     : SymPy-style strings, one per handwritten line (e.g. "2*x**2 = 6*x")
+    target    : the unknown being solved for (e.g. "x" or "a20")
+    reference : correct answers as strings (e.g. ["0", "3"]); verified separately
+    givens    : known values from the question, e.g. {"a": "3", "d": "5", "n": "20"},
+                substituted so formula lines like "a20 = a + 20d" can be judged too
+    """
+    names = (target, *(givens or {}).keys())
+    subs = {sp.Symbol(k): sp.nsimplify(parse(v)) for k, v in (givens or {}).items()}
+    var = sp.Symbol(target)
+    ref = sp.FiniteSet(*[sp.nsimplify(parse(r)) for r in reference])
+    results: list[LineCheck] = []
+    prev_expr = None
+
+    for i, raw in enumerate(lines, start=1):
+        try:
+            values = answer_list(raw, target)
+        except Exception:  # noqa: BLE001
+            values = None
+        if values is not None:
+            ok = values == ref
+            results.append(LineCheck(i, raw, "ok" if ok else "wrong",
+                                     "" if ok else f"final answer set {set(values)} is not right",
+                                     solutions=sorted(values, key=str)))
+            continue
+        try:
+            obj = parse(raw, names)
+            if subs:
+                obj = obj.subs(subs)
+        except Exception as e:  # noqa: BLE001 - student notation can be anything
+            results.append(LineCheck(i, raw, "unverifiable", f"could not parse: {e}"))
+            continue
+
+        try:
+            results.append(_judge(i, raw, obj, var, ref, target, prev_expr))
+        except Exception as e:  # noqa: BLE001
+            results.append(LineCheck(i, raw, "unverifiable", f"could not check: {e}"))
+        if not isinstance(obj, (sp.Equality, sp.logic.boolalg.BooleanAtom)):
+            prev_expr = obj if (prev_expr is None or results[-1].status == "ok") else prev_expr
+    return results
+
+
+def _judge(i, raw, obj, var, ref, target, prev_expr) -> LineCheck:
+    """Decide whether one parsed line is ok / wrong / unverifiable."""
+    if obj in (sp.true, sp.false):  # equation became pure arithmetic after substitution
+        ok = obj == sp.true
+        return LineCheck(i, raw, "ok" if ok else "wrong", "" if ok else "this equality is not true")
+
+    if isinstance(obj, sp.Equality):
+        free = (obj.lhs - obj.rhs).free_symbols
+        if free - {var}:
+            # still has unknowns we can't pin down (e.g. a general formula): don't guess
+            return LineCheck(i, raw, "unverifiable", "contains other unknowns")
+        if not free:
+            ok = sp.simplify(obj.lhs - obj.rhs) == 0
+            return LineCheck(i, raw, "ok" if ok else "wrong", "" if ok else "this equality is not true")
+        sols = solution_set(obj, var)
+        if sols is None:
+            return LineCheck(i, raw, "unverifiable", "no finite solution set")
+        if sols == ref:
+            return LineCheck(i, raw, "ok", solutions=sorted(sols, key=str))
+        parts = []
+        if ref - sols:
+            parts.append(f"loses {target} = {', '.join(map(str, ref - sols))}")
+        if sols - ref:
+            parts.append(f"gives wrong value {target} = {', '.join(map(str, sols - ref))}")
+        return LineCheck(i, raw, "wrong", "; ".join(parts), solutions=sorted(sols, key=str))
+
+    # expression simplification problems: each line must equal the previous correct one
+    if prev_expr is None:
+        return LineCheck(i, raw, "ok")
+    syms = obj.free_symbols | prev_expr.free_symbols
+    same = sp.simplify(obj - prev_expr) == 0 or _num_equal(obj, prev_expr, syms)
+    return LineCheck(i, raw, "ok" if same else "wrong", "" if same else "not equal to the previous line")
+
+
+def first_error(results: list[LineCheck]) -> LineCheck | None:
+    return next((r for r in results if r.status == "wrong"), None)
+
+
+def verify_reference(question_sympy: str | None, target: str, reference: list[str]) -> bool:
+    """If the question itself is an equation, confirm the LLM's reference answers with SymPy."""
+    if not question_sympy or "=" not in question_sympy:
+        return True  # nothing to verify against (e.g. AP word problem) - trust + flag
+    try:
+        sols = solution_set(parse(question_sympy, (target,)), sp.Symbol(target))
+        return sols == sp.FiniteSet(*[sp.nsimplify(parse(r)) for r in reference])
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def check_fix(fix: str, target: str, reference: list[str],
+              givens: dict[str, str] | None = None) -> tuple[bool, str]:
+    """Is the student's corrected line consistent with the right answer, losing nothing?"""
+    try:
+        r = check_lines([fix], target, reference, givens)[0]
+    except Exception as e:  # noqa: BLE001
+        return False, f"could not read that ({e})"
+    if r.status == "ok":
+        return True, "correct"
+    return False, r.detail or r.status
+
+
+def looks_like_math(text: str, target: str = "x") -> bool:
+    t = text.strip()
+    if not t or len(t) > 80 or not any(c.isdigit() or c in "=+-*/^()" for c in t):
+        return False
+    try:
+        parse(t, (target,))
+        return True
+    except Exception:  # noqa: BLE001
+        return False

@@ -1,0 +1,10 @@
+streamlit>=1.40
+sympy>=1.13
+pillow>=10.1
+pandas
+python-dotenv
+gTTS
+google-genai
+# optional, only if you switch LLM_PROVIDER:
+# openai
+# anthropic
