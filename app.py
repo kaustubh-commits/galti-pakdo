@@ -111,9 +111,11 @@ elif ss.stage == "tutor":
     c1, c2 = st.columns([1, 1.1])
     with c1:
         if diag["all_correct"]:
-            st.image(ss.img, use_container_width=True)
+            st.image(ss.img, width="stretch")
+        elif diag["confidence"] == "low":   # SymPy proved nothing wrong: never point a red box
+            st.image(draw_boxes(ss.img, S["lines"]), width="stretch")
         else:
-            st.image(draw_boxes(ss.img, S["lines"], diag["first_error_line"], UI[lang]["label"]), use_container_width=True)
+            st.image(draw_boxes(ss.img, S["lines"], diag["first_error_line"], UI[lang]["label"]), width="stretch")
         with st.expander("👩‍🏫 Teacher view (how the AI decided)"):
             st.write(f"**Reference answer(s):** {', '.join(S['ref']['answers'])} "
                      f"({'verified by SymPy' if S['ref'].get('verified_by_sympy') else 'from LLM, not symbolically verified'})")

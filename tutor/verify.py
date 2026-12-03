@@ -88,6 +88,47 @@ def checkable(sympy_str: str, text: str, target: str = "x") -> str:
     return clean_line(sympy_str) or clean_line(text)
 
 
+def givens_line(raw: str, target: str, givens: dict[str, str] | None) -> str | None:
+    """A line that only writes down known values, like 'a = 3, d = 5'.
+
+    Returns None if it isn't such a line, '' if every value matches the question, or a
+    short reason if one doesn't. Without this, the line can't be parsed, becomes
+    'unverifiable', and the LLM is allowed to blame it even though it is correct.
+    """
+    if not givens:
+        return None
+    pairs = [p.strip() for p in re.split(r"[,;]|\band\b", raw) if p.strip()]
+    found = []
+    for p in pairs:
+        m = re.fullmatch(r"([A-Za-z]\w*)\s*=\s*([^=]+)", p)
+        if not m or m.group(1) == target or m.group(1) not in givens:
+            return None
+        found.append((m.group(1), m.group(2)))
+    bad = []
+    for name, val in found:
+        try:
+            if sp.simplify(sp.nsimplify(parse(val)) - sp.nsimplify(parse(givens[name]))) != 0:
+                bad.append(f"{name} should be {givens[name]}, not {val.strip()}")
+        except Exception:  # noqa: BLE001
+            return None
+    return "; ".join(bad)
+
+
+def is_final_answer(line: str, target: str) -> bool:
+    """'x = 0, 3' or 'a20 = 98': the unknown alone on one side, plain numbers on the other."""
+    line = clean_line(line)
+    try:
+        if answer_list(line, target) is not None:
+            return True
+        obj = parse(line, (target,))
+    except Exception:  # noqa: BLE001
+        return False
+    if not isinstance(obj, sp.Equality):
+        return False
+    var = sp.Symbol(target)
+    return (obj.lhs == var and not obj.rhs.free_symbols) or (obj.rhs == var and not obj.lhs.free_symbols)
+
+
 def answer_list(raw: str, target: str):
     """Read final-answer lines like 'x = 2, 3' or 'x = 0 or x = 3' as a set of values."""
     import re
@@ -140,6 +181,11 @@ def check_lines(lines: list[str], target: str, reference: list[str],
     prev_expr = None
 
     for i, raw in enumerate(lines, start=1):
+        raw = clean_line(raw)
+        given = givens_line(raw, target, givens)
+        if given is not None:                       # "a = 3, d = 5": compare with the question
+            results.append(LineCheck(i, raw, "ok" if given == "" else "wrong", given))
+            continue
         try:
             values = answer_list(raw, target)
         except Exception:  # noqa: BLE001

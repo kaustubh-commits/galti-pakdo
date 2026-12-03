@@ -144,6 +144,11 @@ def diagnose(question: str, lines: list[dict], ref: dict, lang: str) -> dict:
 
     if sym_first is None and all(c.status == "ok" for c in checks):
         return {"all_correct": True, "checks": checks, "first_error_line": None, "confidence": "high"}
+    if sym_first is None and checks and checks[-1].status == "ok" and checks[-1].solutions:
+        # nothing provably wrong AND the final answer is right: some middle line was just
+        # written in a way SymPy can't read. Blaming one of them would be guessing, and
+        # wrongly blaming a correct line is worse than saying nothing.
+        return {"all_correct": True, "checks": checks, "first_error_line": None, "confidence": "high"}
 
     # candidate lines: SymPy's first wrong line + any unverifiable lines before it
     stop = sym_first.line_no if sym_first else len(checks)
