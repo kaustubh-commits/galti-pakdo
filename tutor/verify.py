@@ -49,7 +49,8 @@ def parse(s: str, names: tuple[str, ...] = ()):
 
 
 _WORDY_PARENS = re.compile(r"\([^()]*[A-Za-z]{3,}[^()]*\)")       # "(divide by x)", "(using a+(n-1)d)"
-_TRAILING_WORDS = re.compile(r"(\s+[A-Za-z]{3,}\.?)+\s*$")       # "x = 3 ans", "= 98 answer"
+_TRAILING_WORDS = re.compile(r"(\s+[A-Za-z]{2,}[.?!]*)+[\s.?!]*$")  # "x = 0 bhi ho sakta hai?"
+_LEADING_WORDS = re.compile(r"^\s*([A-Za-z]{3,}[,:]?\s+)+")             # "maybe x = 0", "toh 2x = 6"
 
 
 def clean_line(s: str) -> str:
@@ -60,7 +61,9 @@ def clean_line(s: str) -> str:
     s = (s or "").replace("$", "").replace("\\cdot", "*").replace("\\times", "*")
     s = _WORDY_PARENS.sub("", s)
     s = _TRAILING_WORDS.sub("", s)
-    return s.strip()
+    if "=" in s or re.search(r"\d", s):          # only strip leading words off actual maths
+        s = _LEADING_WORDS.sub("", s)
+    return s.strip(" .?!")
 
 
 def checkable(sympy_str: str, text: str, target: str = "x") -> str:
@@ -88,7 +91,7 @@ def checkable(sympy_str: str, text: str, target: str = "x") -> str:
 def answer_list(raw: str, target: str):
     """Read final-answer lines like 'x = 2, 3' or 'x = 0 or x = 3' as a set of values."""
     import re
-    t = raw.replace(" and ", ",").replace(" or ", ",").replace(";", ",")
+    t = re.sub(r"\s+(and|or|aur|ya|&)\s+", ",", raw, flags=re.I).replace(";", ",")   # Hinglish too
     parts = [p.strip() for p in t.split(",") if p.strip()]
     if len(parts) < 2:
         return None
@@ -213,20 +216,68 @@ def verify_reference(question_sympy: str | None, target: str, reference: list[st
         return False
 
 
+def claimed_values(line: str, target: str, givens: dict[str, str] | None = None):
+    """The set of values of `target` a student's line commits to, or None if it doesn't
+    pin any down (e.g. '2x' or a general formula).
+
+    '98' and 'x = 3' and 'x = 0, 3' and '2x(x-3) = 0' all claim values. A bare number is
+    read as 'target = number' -- previously it parsed as an expression, nothing was there
+    to compare it with, and ANY number was accepted as a correct fix.
+    """
+    line = clean_line(line)
+    values = answer_list(line, target)
+    if values is not None:
+        return set(values)
+    names = (target, *(givens or {}).keys())
+    subs = {sp.Symbol(k): sp.nsimplify(parse(v)) for k, v in (givens or {}).items()}
+    obj = parse(line, names)
+    obj = obj.subs(subs) if subs else obj
+    var = sp.Symbol(target)
+    if isinstance(obj, sp.Equality):
+        if (obj.lhs - obj.rhs).free_symbols != {var}:
+            return None
+        sols = solution_set(obj, var)
+        return set(sols) if sols is not None else None
+    if isinstance(obj, sp.Expr) and not obj.free_symbols:      # a bare value: '98'
+        return {sp.nsimplify(obj)}
+    return None
+
+
 def check_fix(fix: str, target: str, reference: list[str],
-              givens: dict[str, str] | None = None) -> tuple[bool, str]:
-    """Is the student's corrected line consistent with the right answer, losing nothing?"""
+              givens: dict[str, str] | None = None,
+              already: list | None = None) -> tuple[str, str]:
+    """Judge a student's new attempt at their wrong line.
+
+    Returns (status, why), status one of:
+      "ok"       - same answer set as the reference: nothing lost, nothing wrong
+      "progress" - only correct values, and at least one they did NOT have before
+                   (Aman typing 'x = 0': the root he lost; not a mistake to punish)
+      "wrong"    - a wrong value, or nothing new
+    `already` = the values the student's original wrong line had (e.g. [3]).
+    """
     try:
-        r = check_lines([fix], target, reference, givens)[0]
+        ref = {sp.nsimplify(parse(r)) for r in reference}
+        vals = claimed_values(fix, target, givens)
     except Exception as e:  # noqa: BLE001
-        return False, f"could not read that ({e})"
-    if r.status == "ok":
-        return True, "correct"
-    return False, r.detail or r.status
+        return "wrong", f"could not read that ({e})"
+    if vals is None:
+        return "wrong", "this line doesn't pin down a value yet"
+    vals = {sp.nsimplify(v) for v in vals}
+    if vals == ref:
+        return "ok", "correct"
+    extra, lost = vals - ref, ref - vals
+    if extra:
+        return "wrong", f"gives wrong value {target} = {', '.join(map(str, sorted(extra, key=str)))}"
+    old = {sp.nsimplify(v) for v in (already or [])}
+    if vals and not vals <= old:
+        return "progress", f"found {target} = {', '.join(map(str, sorted(vals - old, key=str)))}; still missing {len(lost)} value(s)"
+    return "wrong", f"still loses {target} = {', '.join(map(str, sorted(lost, key=str)))}"
 
 
 def looks_like_math(text: str, target: str = "x") -> bool:
-    t = text.strip()
+    t = clean_line(text)                     # 'x = 0 bhi' -> 'x = 0'
+    if "=" not in t and t != text.strip(" .?!"):
+        return False                         # 'line 2 galat hai kya?' is a question, not the value 2
     if not t or len(t) > 80 or not any(c.isdigit() or c in "=+-*/^()" for c in t):
         return False
     try:
