@@ -166,7 +166,7 @@ EMOJI = _re.compile("[\U0001F300-\U0001FAFF☀-➿✅✔✓]")
 def test_english_and_hindi_messages_are_plain(lang):
     for key, text in p.MSG[lang].items():
         assert not EMOJI.search(text), (lang, key)
-        assert "!" not in text, (lang, key)
+        assert "!" not in text or key == "loc_after", (lang, key)   # "Close! ..." is the one deliberate one
         assert "{lead}" not in text, (lang, key)
 
 

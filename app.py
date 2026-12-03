@@ -8,7 +8,6 @@ styling in the one CSS block below. UI pass guided by unslop (heydamir/unslop, C
 """
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import altair as alt
@@ -24,6 +23,7 @@ SAMPLES = Path(__file__).parent / "samples"
 # ---------------------------------------------------------------- copy, in the student's language
 UI = {
     "English": {
+        "step_title": 'Your next step', "step_fix": 'Rewrite line {n} correctly. Type the whole line, e.g. {tpl}', "step_final": 'Now write your final answer, e.g. {tpl}', "step_bonus": 'Solve the bonus question: type {tpl}', "step_learned": 'Type one line about what you learned', "qr_confused": "I don't get it", "qr_hint": 'Give me a hint', "qr_graph": 'Show the graph', "lang_note": 'Language will apply from the next question.', "lang_pick": 'First, choose your language', "sorry_read": "I couldn't read this page right now. Try one of the sample pages, or check your internet and try again.", "sorry_check": "I couldn't check your work right now. Please try again in a moment.", "sorry_reply": "I couldn't answer just now. Try again in a moment, or tap Give me a hint.", "tech": 'Technical details (for the teacher)',
         "chat_bonus": "Your answer to the bonus question", "chat_learned": "What did you learn, in your own words", "bonus_res": {"right": "bonus right", "right after hint": "bonus right after a hint", "saw the method": "bonus: saw the method"},
         "hint": "hint",
         "nav": ["Tutor", "Meri Copy"],
@@ -46,13 +46,11 @@ UI = {
                 "You point at the line you think went wrong",
                 "I mark the real one in red, and you fix it yourself"],
         "read_btn": "Read my work", "reading": "Reading your handwriting exactly as written",
-        "read_error": "I couldn't read this photo",
         "confirm_title": "Check what I read",
         "confirm_sub": "I copied your page exactly, mistakes included, so we check your thinking and not a "
                        "tidied-up copy. Fix any line I misread.",
         "question": "Question", "col_line": "Line", "col_wrote": "You wrote", "col_maths": "Maths",
         "confirm_btn": "Yes, this is what I wrote", "checking": "Solving it myself, then checking each of your lines",
-        "check_error": "Checking failed",
         "locate_title": "Find the galti", "locate_note": "No hints yet. Finding it yourself is half the learning.",
         "line": "Line",
         "tutor_title": "Fix it yourself", "solved_title": "Solved, by you", "correct_title": "Every line is right",
@@ -68,6 +66,7 @@ UI = {
         "map_note": "An arrow means “is needed for”. NCERT rationalised syllabus",
     },
     "Hinglish": {
+        "step_title": 'Aapka agla step', "step_fix": 'Line {n} ko sahi likho. Poori line type karo, jaise {tpl}', "step_final": 'Ab apna final answer likho, jaise {tpl}', "step_bonus": 'Bonus sawaal solve karo: {tpl} likho', "step_learned": 'Ek line mein likho kya seekha', "qr_confused": 'Samajh nahi aaya', "qr_hint": 'Hint do', "qr_graph": 'Graph dikhao', "lang_note": 'Bhasha agle sawaal se lagu hogi.', "lang_pick": 'Pehle apni bhasha chuno', "sorry_read": 'Abhi yeh page padh nahi paaya. Ek sample page try karo, ya internet check karke dobara try karo.', "sorry_check": 'Abhi aapka kaam check nahi ho paaya. Thodi der mein dobara try karo.', "sorry_reply": 'Abhi jawab nahi de paaya. Thodi der mein dobara try karo, ya Hint do dabao.', "tech": 'Technical details (teacher ke liye)',
         "chat_bonus": "Bonus sawaal ka answer likho", "chat_learned": "Kya seekha, apne shabdon mein", "bonus_res": {"right": "bonus sahi", "right after hint": "bonus hint ke baad sahi", "saw the method": "bonus: tarika dekha"},
         "hint": "hint",
         "nav": ["Tutor", "Meri Copy"],
@@ -90,13 +89,11 @@ UI = {
                 "Aap batao kaunsi line galat lagti hai",
                 "Main asli galti red mein mark karta hoon, aur theek aap khud karte ho"],
         "read_btn": "Mera kaam padho", "reading": "Aapki likhawat bilkul waisi hi padh raha hoon",
-        "read_error": "Yeh photo padh nahi paaya",
         "confirm_title": "Dekho maine kya padha",
         "confirm_sub": "Maine aapka page bilkul waisa hi copy kiya hai, galtiyon ke saath, taaki hum aapki soch "
                        "check karein. Kuch galat padha ho toh yahin theek kar do.",
         "question": "Question", "col_line": "Line", "col_wrote": "Aapne likha", "col_maths": "Maths",
         "confirm_btn": "Haan, maine yahi likha hai", "checking": "Pehle khud solve kar raha hoon, phir aapki har line check",
-        "check_error": "Check nahi ho paaya",
         "locate_title": "Galti pakdo", "locate_note": "Abhi koi hint nahi. Khud dhoondhna hi aadhi padhai hai.",
         "line": "Line",
         "tutor_title": "Ab khud sudhaaro", "solved_title": "Ho gaya, aapne khud kiya", "correct_title": "Har line sahi hai",
@@ -112,6 +109,7 @@ UI = {
         "map_note": "Teer ka matlab: “iske liye zaroori hai”. NCERT rationalised syllabus",
     },
     "हिंदी": {
+        "step_title": 'आपका अगला कदम', "step_fix": 'लाइन {n} को सही लिखिए। पूरी लाइन टाइप कीजिए, जैसे {tpl}', "step_final": 'अब अपना अंतिम उत्तर लिखिए, जैसे {tpl}', "step_bonus": 'बोनस प्रश्न हल कीजिए: {tpl} लिखिए', "step_learned": 'एक लाइन में लिखिए क्या सीखा', "qr_confused": 'समझ नहीं आया', "qr_hint": 'संकेत दीजिए', "qr_graph": 'ग्राफ़ दिखाइए', "lang_note": 'भाषा अगले प्रश्न से लागू होगी।', "lang_pick": 'पहले अपनी भाषा चुनिए', "sorry_read": 'अभी यह पेज पढ़ा नहीं जा सका। कोई नमूना पेज आज़माइए, या इंटरनेट जाँचकर दोबारा कोशिश कीजिए।', "sorry_check": 'अभी आपका हल जाँचा नहीं जा सका। थोड़ी देर में दोबारा कोशिश कीजिए।', "sorry_reply": 'अभी जवाब नहीं दे पाया। थोड़ी देर में दोबारा कोशिश कीजिए, या संकेत दीजिए दबाइए।', "tech": 'तकनीकी जानकारी (शिक्षक के लिए)',
         "chat_bonus": "बोनस प्रश्न का उत्तर लिखिए", "chat_learned": "क्या सीखा, अपने शब्दों में", "bonus_res": {"right": "बोनस सही", "right after hint": "बोनस संकेत के बाद सही", "saw the method": "बोनस: तरीका देखा"},
         "hint": "संकेत",
         "nav": ["ट्यूटर", "मेरी कॉपी"],
@@ -134,13 +132,11 @@ UI = {
                 "आप बताइए कौन-सी लाइन गलत लगती है",
                 "मैं असली गलती लाल रंग से मार्क करता हूँ, और ठीक आप खुद करते हैं"],
         "read_btn": "मेरा हल पढ़िए", "reading": "आपकी लिखावट जैसी है वैसी ही पढ़ रहा हूँ",
-        "read_error": "यह फ़ोटो पढ़ी नहीं जा सकी",
         "confirm_title": "देखिए मैंने क्या पढ़ा",
         "confirm_sub": "मैंने आपका पेज बिल्कुल वैसा ही लिखा है, गलतियों के साथ, ताकि हम आपकी सोच जाँचें। "
                        "कुछ गलत पढ़ा हो तो यहीं ठीक कर दीजिए।",
         "question": "प्रश्न", "col_line": "लाइन", "col_wrote": "आपने लिखा", "col_maths": "गणित",
         "confirm_btn": "हाँ, मैंने यही लिखा है", "checking": "पहले खुद हल कर रहा हूँ, फिर आपकी हर लाइन जाँच रहा हूँ",
-        "check_error": "जाँच नहीं हो सकी",
         "locate_title": "गलती पकड़िए", "locate_note": "अभी कोई संकेत नहीं। खुद ढूँढना ही आधी पढ़ाई है।",
         "line": "लाइन",
         "tutor_title": "अब खुद सुधारिए", "solved_title": "हल हो गया, आपने खुद किया", "correct_title": "हर लाइन सही है",
@@ -157,8 +153,10 @@ UI = {
     },
 }
 STAGES = ["upload", "confirm", "locate", "tutor"]
-HINT_NAMES = {"L1_point": "1 · point at the line", "L2_check": "2 · test with a number", "L3_concept": "3 · the idea",
-              "L4_simpler": "4 · a simpler problem", "L5_example": "5 · a worked example"}
+HELP_NAMES = {"L1_point": "point at the line", "L2_check": "try with a number", "L3_concept": "explain the idea",
+              "L4_simpler": "an easier question", "L5_example": "a worked example"}
+CONFIDENCE = {"high": "very sure", "medium": "fairly sure", "low": "not sure"}
+CHECK = {"ok": "right", "wrong": "wrong", "unverifiable": "couldn't check"}
 
 ss = st.session_state
 ss.setdefault("stage", "upload")
@@ -280,6 +278,12 @@ p, li { line-height:1.55; }
 .gp-bonus .q { font-family:'JetBrains Mono',monospace; font-size:17px; color:var(--ink); margin-top:4px; }
 .gp-saved { background:var(--green-wash); color:var(--green); font-weight:600; border-radius:12px; padding:12px 16px; margin:8px 0 12px; }
 
+/* what to type next */
+.gp-next { background:var(--card); border:1px solid var(--ink-line); border-left:3px solid var(--ink); border-radius:4px 12px 12px 4px;
+           padding:10px 16px; margin:8px 0; }
+.gp-next .k { font-size:12px; font-weight:600; color:var(--ink); }
+.gp-next code { background:var(--ink-wash); color:var(--ink); }
+
 /* leak guard: no "view data" toolbar on the hint graph (the table would list the roots) */
 .st-key-graph_panel [data-testid="stElementToolbar"] { display:none !important; }
 .gp-entry { border-left:3px solid var(--green); padding:4px 0 4px 16px; margin:0 0 20px; }
@@ -333,6 +337,45 @@ def chat_bubble(role: str, text: str, key: str, speak_it: bool = False) -> None:
                 st.audio(audio, format="audio/mp3", autoplay=True)
 
 
+def next_step(text: str) -> None:
+    st.markdown(f'<div class="gp-next"><div class="k">{T["step_title"]}</div><div>{text}</div></div>', unsafe_allow_html=True)
+
+
+def fix_step(S: dict) -> str:
+    """What to type now, as a template with blanks: never the answer."""
+    ref, t = S["ref"], S["ref"]["target"]
+    if S["phase"] == "fix":
+        kind = ending.kind(ref)
+        tpl = f"{t} = a + _ × d" if kind == "ap" else "___ = 0" if kind in ("zero", "factor") else "… = …"
+        return T["step_fix"].format(n=S["diag"]["first_error_line"], tpl=f"<code>{tpl}</code>")
+    return T["step_final"].format(tpl=f"<code>{t} = {', '.join('?' * len(ref['answers']))}</code>")
+
+
+def send(S: dict, msg: str) -> None:
+    S["messages"].append({"role": "student", "content": msg})
+    with st.spinner(T["thinking"]):
+        try:
+            out = pipeline.tutor_turn(S, msg, ss.get("lang", "English"))
+        except Exception as e:  # an unexpected bug must not show a stack trace to the student
+            S.setdefault("errors", []).append(f"{type(e).__name__}: {str(e)[:200]}")
+            out = {"reply": T["sorry_reply"], "solved": False}
+    S["messages"].append({"role": "tutor", "content": out["reply"]})
+
+
+def sync_language(S: dict) -> None:
+    """Language changed mid-question: try the hints again in the new language (cached after one
+    call in live mode). If that isn't possible (demo mode), keep them and say so."""
+    lang_now = ss.get("lang", "English")
+    if S.setdefault("lang", lang_now) == lang_now:
+        return
+    if S.get("lang_tried") != lang_now:
+        S["lang_tried"] = lang_now
+        with st.spinner(T["thinking"]):
+            pipeline.relanguage(S, lang_now)
+    if S["lang"] != lang_now:
+        st.info(T["lang_note"])
+
+
 def save_session(S: dict) -> None:
     """The session goes to Meri Copy only once its ending is done, and only once."""
     E = S["end"]
@@ -377,6 +420,7 @@ def session_ending(S: dict) -> None:
 
     if E["step"] == "activity":
         if E["kind"] == "bonus":
+            next_step(T["step_bonus"].format(tpl=f'<code>{b["target"]} = ...</code>'))
             ans = st.chat_input(T["chat_bonus"], key="chat_bonus")
             if ans:
                 E["log"].append(("student", ans))
@@ -394,6 +438,7 @@ def session_ending(S: dict) -> None:
                 S["events"].append(f"bonus answer {ans}: {E.get('result', 'hint given')}")
                 st.rerun()
         else:
+            next_step(T["step_learned"])
             note = st.chat_input(T["chat_learned"], key="chat_learned")
             if note:
                 E["note"] = note
@@ -425,7 +470,8 @@ with st.sidebar:
     page = st.segmented_control("Page", T["nav"], default=T["nav"][0], key=f"page_{ss.get('lang', 'English')}",
                                 label_visibility="collapsed") or T["nav"][0]
     student = st.text_input(T["name"], value=ss.get("student", "Riya"), key="student")
-    lang = st.radio(T["language"], list(UI), horizontal=True, key="lang")
+    if ss.stage != "upload":
+        st.radio(T["language"], list(UI), horizontal=True, key="lang")
     voice = st.toggle(T["voice"], value=False)
 
     if st.button(T["map_btn"], icon=":material/account_tree:", width="stretch"):
@@ -434,6 +480,8 @@ with st.sidebar:
         for k in ["stage", "img", "jpeg", "tx", "state", "ref", "pick"]:
             ss.pop(k, None)
         st.rerun()
+
+lang = ss.get("lang", "English")
 
 # ---------------------------------------------------------------- Meri Copy: the student's own log
 if page == T["nav"][1]:
@@ -473,6 +521,7 @@ if page == T["nav"][1]:
 # ---------------------------------------------------------------- 1. upload + transcribe
 if ss.stage == "upload":
     stage_header(T["upload_title"], T["upload_sub"])
+    st.radio(T["lang_pick"], list(UI), horizontal=True, key="lang")
     c1, c2 = st.columns([1.35, 1], gap="large")
     with c2:
         samples = sorted(p.name for p in SAMPLES.glob("*.jp*g")) if SAMPLES.exists() else []
@@ -489,8 +538,10 @@ if ss.stage == "upload":
                 with st.spinner(T["reading"]):
                     try:
                         ss.tx = pipeline.transcribe(jpeg)
-                    except Exception as e:  # model / network failure: show it, don't crash the page
-                        st.error(f"{T['read_error']}: {e}")
+                    except Exception as e:  # model / network failure, or a new photo in demo mode
+                        st.warning(T["sorry_read"])
+                        with st.expander(T["tech"]):
+                            st.caption(f"{type(e).__name__}: {str(e)[:300]}")
                         st.stop()
                 ss.img, ss.jpeg, ss.stage = img, jpeg, "confirm"
                 st.rerun()
@@ -526,10 +577,13 @@ elif ss.stage == "confirm":
                 try:
                     ref = pipeline.solve(q)
                     diag = pipeline.diagnose(q, lines, ref, lang)
-                except Exception as e:  # model / network failure: show it, don't crash the page
-                    st.error(f"{T['check_error']}: {e}")
+                except Exception as e:  # model / network failure, or not cached in demo mode
+                    st.warning(T["sorry_check"])
+                    with st.expander(T["tech"]):
+                        st.caption(f"{type(e).__name__}: {str(e)[:300]}")
                     st.stop()
             ss.state = pipeline.new_state(q, lines, ref, diag)
+            ss.state["lang"] = lang
             ss.stage = "tutor" if diag["all_correct"] else "locate"
             st.rerun()
 
@@ -557,6 +611,7 @@ elif ss.stage == "locate":
 # ---------------------------------------------------------------- 4. tutoring
 elif ss.stage == "tutor":
     S = ss.state
+    sync_language(S)
     diag = S["diag"]
     stage_header(T["correct_title"] if diag["all_correct"] else T["solved_title"] if S["solved"] else T["tutor_title"])
 
@@ -578,31 +633,35 @@ elif ss.stage == "tutor":
             S["_stamped"] = True
         for i, m in enumerate(S["messages"]):
             chat_bubble(m["role"], m["content"], f"m{i}", speak_it=voice and i == len(S["messages"]) - 1)
+        G = graphs.for_state(S, lang)
         if not S["solved"] and not diag["all_correct"]:
+            next_step(fix_step(S))
+            q1, q2, q3 = st.columns(3)
+            if q1.button(T["qr_confused"], key="qr_confused", icon=":material/help_outline:", width="stretch"):
+                send(S, T["qr_confused"])
+                st.rerun()
+            if q2.button(T["qr_hint"], key="qr_hint", icon=":material/lightbulb:", width="stretch"):
+                S["messages"].append({"role": "student", "content": T["qr_hint"]})
+                S["messages"].append({"role": "tutor", "content": pipeline.ask_hint(S)["reply"]})
+                st.rerun()
+            if G and not graphs.unlocked(S) and q3.button(T["qr_graph"], key="qr_graph", icon=":material/show_chart:",
+                                                          width="stretch"):
+                S["graph_open"] = True
+                S["events"].append("asked to see the graph")
+                st.rerun()
             msg = st.chat_input(T["chat_fix"] if S["phase"] == "fix" else T["chat_final"], key="chat_main")
             if msg:
-                S["messages"].append({"role": "student", "content": msg})
-                with st.spinner(T["thinking"]):
-                    try:
-                        out = pipeline.tutor_turn(S, msg, lang)
-                    except Exception as e:  # model / network failure: show it, don't crash the page
-                        out = {"reply": f"(Error talking to the model: {e})", "solved": False}
-                S["messages"].append({"role": "tutor", "content": out["reply"]})
+                send(S, msg)
                 st.rerun()
         else:
             session_ending(S)
 
         # 3. "Graph se dekho": the same mistake as a picture (unlocks at L2 / when confused / on request)
-        G = graphs.for_state(S, lang)
         if G and graphs.unlocked(S):
             with st.container(key="graph_panel"):
                 st.markdown(f"**{T['graph_title']}**")
                 st.altair_chart(G["chart"], width="stretch")
                 st.caption(G["caption"])
-        elif G and not S["solved"] and st.button(T["graph_btn"], icon=":material/show_chart:", key="graph_btn"):
-            S["graph_open"] = True
-            S["events"].append("asked to see the graph")
-            st.rerun()
 
     # "Kahan se aaya, kahan jayega": where this mistake comes from, where the idea leads.
     # Keyword rules over the question + misconception (tutor/roadmap.py): no API call.
@@ -622,25 +681,28 @@ elif ss.stage == "tutor":
                         + "</div>", unsafe_allow_html=True)
 
     # for the teacher (and for Stage 2): how the tutor decided, in plain words
-    with st.expander("Teacher view: how it decided", icon=":material/fact_check:"):
+    with st.expander("How the tutor decided", icon=":material/fact_check:"):
         ref = S["ref"]
-        st.markdown(f"**Reference answer** {', '.join(ref['answers'])} · "
-                    f"{'verified by SymPy' if ref.get('verified_by_sympy') else 'from the model, not symbolically verified'}")
-        st.dataframe(pd.DataFrame([{"line": c.line_no, "student wrote": c.text, "SymPy": c.status, "why": c.detail}
-                                   for c in diag["checks"]]), hide_index=True, width="stretch")
+        checked = "double-checked by the maths checker" if ref.get("verified_by_sympy") else "worked out by AI, not double-checked"
+        st.markdown(f"**Correct answer:** {', '.join(ref['answers'])} ({checked})")
         if not diag["all_correct"]:
-            st.markdown(f"**First error** line {diag['first_error_line']} · confidence {diag['confidence']}  \n"
-                        f"**Misconception** {diag.get('misconception', '')} ({diag.get('error_type', '')})  \n"
-                        f"**Note** {diag.get('teacher_note', '')}")
-            st.markdown(f"**Hint** {HINT_NAMES[pipeline.LEVELS[S['level']]]} · phase {S['phase']} · wrong fixes "
-                        f"{S['wrong_fixes']} · confused {S['confused']} · leaks blocked {S['leaks_blocked']}"
-                        + (f" · profile {S['profile']}" if S.get("profile") else ""))
-            if diag.get("ladder_replaced"):
-                st.markdown("**Hints replaced by the leak guard** "
-                            + ", ".join(HINT_NAMES[k] for k in diag["ladder_replaced"]))
-            if S["events"]:
-                trail = [re.sub(r"L\d_\w+", lambda m: "hint " + HINT_NAMES[m.group(0)], e) for e in S["events"]]
-                st.markdown("**Adaptation trail**\n\n" + "\n".join(f"{i}. {e}" for i, e in enumerate(trail, 1)))
-        st.markdown(f'<p class="gp-teacher">Boxes: {ss.tx.get("box_note", "model boxes")} · Model: '
-                    f'{llm.PROVIDER} / {llm.MODELS[llm.PROVIDER]}{" · demo mode (cached)" if llm.DEMO_MODE else ""}</p>',
-                    unsafe_allow_html=True)
+            lvl = pipeline.LEVELS[S["level"]]
+            st.markdown(f"**Mistake is on:** line {diag['first_error_line']} ({CONFIDENCE[diag['confidence']]})  \n"
+                        f"**What went wrong:** {diag.get('misconception', '')}  \n"
+                        f"**Help level:** {S['level'] + 1} of {len(pipeline.LEVELS)} ({HELP_NAMES[lvl]})")
+        st.dataframe(pd.DataFrame([{"Line": c.line_no, "Student wrote": c.text, "Check": CHECK[c.status], "Why": c.detail}
+                                   for c in diag["checks"]]), hide_index=True, width="stretch")
+        if S["events"]:
+            st.markdown(f"**What {student or 'the student'} did**\n\n"
+                        + "\n".join(f"{i}. {e}" for i, e in enumerate(S["events"], 1)))
+        if st.toggle("Technical details", key="tech_details"):
+            rows = [f"Teacher note: {diag.get('teacher_note', '')}" if diag.get("teacher_note") else "",
+                    f"Error type: {diag.get('error_type', '')}" if diag.get("error_type") else "",
+                    f"Phase: {S['phase']} · wrong fixes {S['wrong_fixes']} · confused {S['confused']} · "
+                    f"answer leaks blocked {S['leaks_blocked']}" + (f" · profile {S['profile']}" if S.get("profile") else ""),
+                    ("Hints replaced by the leak guard: " + ", ".join(HELP_NAMES[k] for k in diag["ladder_replaced"]))
+                    if diag.get("ladder_replaced") else "",
+                    f"Boxes: {ss.tx.get('box_note', 'model boxes')}",
+                    f"Model: {llm.PROVIDER} / {llm.MODELS[llm.PROVIDER]}" + (" · demo mode (cached)" if llm.DEMO_MODE else ""),
+                    *(f"Model error (the student saw a fallback hint): {e}" for e in S.get("errors", []))]
+            st.markdown('<p class="gp-teacher">' + "<br>".join(r for r in rows if r) + "</p>", unsafe_allow_html=True)

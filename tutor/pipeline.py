@@ -231,30 +231,28 @@ CONFUSED_WORDS = re.compile(
 # purpose: they never contain a number, so they can never leak one.
 SAFE_LADDER = {
     "English": {
-        "L1_point": "Look at the boxed line and the line just above it. What exactly did you do to get from one to the other?",
-        "L2_check": "Go back to the original question and test that step with an easy number of your own. Is everything that was true before still true after the step?",
-        "L3_concept": "A correct step keeps every answer of the problem: none lost, none added. Which part of your step could have changed the answers?",
-        "L4_simpler": "Try the same kind of step on a much smaller problem with easy numbers. What happens to the answers there?",
-        "L5_example": "Redo only the boxed line, slowly, writing every tiny step on its own line. Which tiny step are you least sure about?",
+        "L1_point": "Look at the red box and the line just above it. What did you change between them?",
+        "L2_check": "Put an easy number into the question and into your line. Do both give the same result?",
+        "L3_concept": "A right step keeps every answer. Did your step lose an answer, or add a new one?",
+        "L4_simpler": "Try the same step on a much easier question. What happens to its answers?",
+        "L5_example": "Redo only the red-box line, one small step at a time. Which step are you unsure about?",
     },
     "Hinglish": {
-        "L1_point": "Box wali line aur uske just upar wali line dekho. Ek se doosri tak aane ke liye aapne exactly kya kiya?",
-        "L2_check": "Original question pe wapas jao aur us step ko apne kisi easy number se test karo. Jo pehle sach tha, kya woh step ke baad bhi sach hai?",
-        "L3_concept": "Sahi step mein question ke saare answers bache rehte hain: na koi khota hai, na koi naya aata hai. Aapke step ka kaunsa hissa answers badal sakta tha?",
-        "L4_simpler": "Yahi step ek chhote, easy numbers wale question pe try karo. Wahan answers ke saath kya hota hai?",
-        "L5_example": "Sirf box wali line dobara karo, dheere dheere, har chhota step alag line pe. Kis chhote step pe aapko sabse kam bharosa hai?",
+        "L1_point": "Red box wali line aur uske upar wali line dekho. Dono ke beech aapne kya badla?",
+        "L2_check": "Question aur apni line mein ek easy number daal ke dekho. Dono ka result same aata hai?",
+        "L3_concept": "Sahi step mein saare answers bache rehte hain. Aapke step se koi answer gaya, ya naya aa gaya?",
+        "L4_simpler": "Yahi step ek bahut easy question pe try karo. Uske answers ka kya hota hai?",
+        "L5_example": "Sirf red box wali line dobara karo, ek chhota step ek baar mein. Kaunse step pe doubt hai?",
     },
     "हिंदी": {
-        "L1_point": "बॉक्स वाली लाइन और उसके ठीक ऊपर वाली लाइन देखिए। एक से दूसरी तक आने के लिए आपने ठीक-ठीक क्या किया?",
-        "L2_check": "मूल प्रश्न पर वापस जाइए और उस स्टेप को अपनी किसी आसान संख्या से जाँचिए। जो पहले सही था, क्या वह स्टेप के बाद भी सही है?",
-        "L3_concept": "सही स्टेप में प्रश्न के सभी उत्तर बने रहते हैं: न कोई खोता है, न कोई नया आता है। आपके स्टेप का कौन-सा हिस्सा उत्तर बदल सकता था?",
-        "L4_simpler": "यही स्टेप आसान संख्याओं वाले एक छोटे प्रश्न पर आज़माइए। वहाँ उत्तरों के साथ क्या होता है?",
-        "L5_example": "सिर्फ़ बॉक्स वाली लाइन दोबारा कीजिए, धीरे-धीरे, हर छोटा स्टेप अलग लाइन पर। किस छोटे स्टेप पर आपको सबसे कम भरोसा है?",
+        "L1_point": "लाल बॉक्स वाली लाइन और उसके ऊपर वाली लाइन देखिए। दोनों के बीच आपने क्या बदला?",
+        "L2_check": "प्रश्न और अपनी लाइन में एक आसान संख्या रखकर देखिए। क्या दोनों का परिणाम एक जैसा आता है?",
+        "L3_concept": "सही स्टेप में सभी उत्तर बने रहते हैं। क्या आपके स्टेप से कोई उत्तर गया, या नया आ गया?",
+        "L4_simpler": "यही स्टेप एक बहुत आसान प्रश्न पर आज़माइए। उसके उत्तरों का क्या होता है?",
+        "L5_example": "सिर्फ़ लाल बॉक्स वाली लाइन दोबारा कीजिए, एक छोटा स्टेप एक बार में। किस स्टेप पर संदेह है?",
     },
 }
 
-# Fixed replies for moments SymPy has already decided: no LLM call needed (saves quota,
-# and the tutor can't get the verdict wrong).
 MSG = {
     "English": {
         "locate": "Your answer doesn't match yet. Before I show you anything: which line do you think went wrong?",
@@ -262,7 +260,10 @@ MSG = {
         "loc_found": "You found it yourself: line {n}.",
         "loc_before": "Line {p} is actually correct, good work there. The first line that goes wrong is line {n} (red box).",
         "loc_before_unsure": "I couldn't fully check line {p}, but line {n} (red box) is the first line I can prove changes the answer.",
-        "loc_after": "Line {p} is wrong too, but the problem starts earlier, at line {n} (red box). Everything after it follows from that one step.",
+        "loc_after": "Close! Line {p} is wrong only because line {n} went wrong first. Look at the red box.",
+        "fb_wrong": "Not yet. That line still changes the answer of the question.",
+        "fb_bare": "Good thinking. Now write the whole corrected line, starting with {t} = ...",
+        "fb_final_bare": "Good thinking. Now write it as a full line, starting with {t} = ...",
         "loc_none": "No problem, that's what I'm here for. The first line that goes wrong is line {n} (red box).",
         "loc_low": "I can't prove which line is wrong here, so let's check together. Compare line {p} with line {q}, step by step: what changed between them?",
         "explain": "\n\nOne last thing: in one line, in your own words, why did line {n} go wrong?",
@@ -279,7 +280,10 @@ MSG = {
         "loc_found": "{lead} Galti line {n} mein hi hai.",
         "loc_before": "Line {p} toh bilkul sahi hai, wahan achha kaam kiya. Pehli galti line {n} mein hai (red box dekho).",
         "loc_before_unsure": "Line {p} ko main poori tarah check nahi kar paaya, par line {n} (red box) pehli line hai jo answer badal deti hai.",
-        "loc_after": "Line {p} bhi galat hai, par galti usse pehle shuru hoti hai: line {n} (red box). Uske baad sab usi ek step se aaya hai.",
+        "loc_after": "Kareeb ho! Line {p} sirf isliye galat hai kyunki line {n} pehle galat ho gayi. Red box dekho.",
+        "fb_wrong": "Abhi nahi. Yeh line abhi bhi question ka answer badal deti hai.",
+        "fb_bare": "Achha socha. Ab poori sahi line likho, {t} = ... se shuru karke.",
+        "fb_final_bare": "Achha socha. Ab ise poori line mein likho, {t} = ... se shuru karke.",
         "loc_none": "Koi baat nahi, isiliye toh main hoon. Pehli galti line {n} mein hai (red box).",
         "loc_low": "Yahan main pakka nahi bata sakta kaunsi line galat hai, toh saath mein check karte hain. Line {q} aur line {p} ko step by step milao: dono ke beech kya badla?",
         "explain": "\n\nBas ek aakhri cheez: ek line mein, apne shabdon mein batao, line {n} mein galti kyun hui thi?",
@@ -296,7 +300,10 @@ MSG = {
         "loc_found": "आपने खुद पकड़ा: गलती लाइन {n} में ही है।",
         "loc_before": "लाइन {p} तो बिल्कुल सही है, वहाँ अच्छा काम किया। पहली गलती लाइन {n} में है (लाल बॉक्स देखिए)।",
         "loc_before_unsure": "लाइन {p} को मैं पूरी तरह जाँच नहीं पाया, पर लाइन {n} (लाल बॉक्स) पहली लाइन है जो उत्तर बदल देती है।",
-        "loc_after": "लाइन {p} भी गलत है, पर गलती उससे पहले शुरू होती है: लाइन {n} (लाल बॉक्स)। उसके बाद सब उसी एक स्टेप से आया है।",
+        "loc_after": "करीब हैं। लाइन {p} सिर्फ़ इसलिए गलत है क्योंकि लाइन {n} पहले गलत हो गई। लाल बॉक्स देखिए।",
+        "fb_wrong": "अभी नहीं। यह लाइन अभी भी प्रश्न का उत्तर बदल देती है।",
+        "fb_bare": "अच्छा सोचा। अब पूरी सही लाइन लिखिए, {t} = ... से शुरू करके।",
+        "fb_final_bare": "अच्छा सोचा। अब इसे पूरी लाइन में लिखिए, {t} = ... से शुरू करके।",
         "loc_none": "कोई बात नहीं, इसीलिए तो मैं हूँ। पहली गलती लाइन {n} में है (लाल बॉक्स)।",
         "loc_low": "यहाँ मैं पक्का नहीं कह सकता कि कौन-सी लाइन गलत है, तो साथ में जाँचते हैं। लाइन {q} और लाइन {p} को स्टेप-दर-स्टेप मिलाइए: दोनों के बीच क्या बदला?",
         "explain": "\n\nबस एक आखिरी बात: एक लाइन में, अपने शब्दों में बताइए, लाइन {n} में गलती क्यों हुई थी?",
@@ -369,8 +376,8 @@ def leaks_answer(reply: str, ref: dict, missing: list[str] | None = None) -> boo
 
 
 def _event(state: dict, what: str) -> None:
-    """Adaptation trail: every signal and what the tutor did about it (shown to the teacher)."""
-    state["events"].append(f"{what} → {state['phase']} · {LEVELS[state['level']]}")
+    """One line of the trail in the teacher view: what the student did, and the help level after it."""
+    state["events"].append(f"{what} → help level {state['level'] + 1} of {len(LEVELS)}")
 
 
 def _deeper(state: dict, why: str) -> None:
@@ -399,14 +406,14 @@ def _judge_attempt(state: dict, attempt: str, lang: str, from_model: bool = Fals
         found = sorted(set(verify.claimed_values(attempt, t, ref.get("givens"))) - set(map(sp.nsimplify, state["already"])), key=str)
         state["already"] = sorted({*state["already"], *map(str, found)}, key=str)
         state["missing"] = [a for a in ref["answers"] if a not in state["already"]]
-        _event(state, f"found {t} = {', '.join(map(str, found))} (progress, no penalty)")
+        _event(state, f"found {t} = {', '.join(map(str, found))}, half the answer (no extra help needed)")
         return {"reply": m["progress"].format(found=", ".join(f"{t} = {v}" for v in found),
                                               lead=_lead(state, "progress")), "solved": False}
     if from_model:
         return None              # don't punish twice for something the model paraphrased
     state["wrong_fixes"] += 1
     state["_warm"] = True
-    _deeper(state, f"tried {attempt}: SymPy says {why}")
+    _deeper(state, f"tried {attempt} → still wrong ({why})")
     state["_extra"] = f"SymPy checked their new attempt '{attempt}': still not right ({why}). Don't say what the right line is."
     return None
 
@@ -421,11 +428,18 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
     state["_warm"] = False
     level_before = state["level"]
 
-    # 1. Did the student type maths? SymPy checks it before anyone praises anything.
-    if verify.looks_like_math(message, t):
+    # 1. A typed line (it has '=') is a fix attempt: SymPy checks it before anyone praises it.
+    #    A bare number ("19") answers the tutor's question; it is never read as "a20 = 19".
+    math = verify.looks_like_math(message, t)
+    bare = math and "=" not in message
+    if math and not bare:
         done = _judge_attempt(state, message, lang)
         if done:
             return done
+    elif bare:
+        state["_extra"] = (f"The student answered your last question with '{message}'. That is not a corrected line: "
+                           f"ask them to write the whole line, starting with {t} = .")
+        _event(state, f"answered {message} (a number, not a full line)")
     elif CONFUSED_WORDS.search(message):
         state["confused"] += 1
         state["_warm"] = True
@@ -445,11 +459,16 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
         history=history, message=message, extra=extra,
         move=diag["ladder"][LEVELS[state["level"]]], lang=LANG_STYLE[lang],
     )
-    out = ask_json(prompt, temperature=0.4)
+    try:
+        out = ask_json(prompt, temperature=0.4)
+    except Exception as e:  # model/network failure, or not cached in demo mode: answer from code instead
+        state.setdefault("errors", []).append(f"{type(e).__name__}: {str(e)[:200]}")
+        out = {"intent": "other", "proposed_fix": "", "reply": _fallback(state, lang, bare=bare)}
 
-    # 2. The model may have pulled an attempt out of words ("x = 0 bhi ho sakta hai")
+    # 2. The model may have pulled an attempt out of words ("x = 0 bhi ho sakta hai").
+    #    Only if the student wrote a line themselves: a bare number never becomes a fix.
     fix = (out.get("proposed_fix") or "").strip()
-    if fix and fix != message and verify.looks_like_math(fix, t):
+    if fix and fix != message and "=" in message and verify.looks_like_math(fix, t):
         done = _judge_attempt(state, fix, lang, from_model=True)
         if done:
             return done
@@ -457,17 +476,51 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
     # the model's reading of the mood counts only if SymPy/keywords didn't already escalate
     if out.get("intent") == "confused" and state["level"] == level_before:
         state["confused"] += 1
-        _deeper(state, "sounded stuck (model read it as confused)")
+        _deeper(state, "sounded stuck")
 
     # 3. Leak guard: never let the answer slip out; fall back to the (screened) hint
     reply = out.get("reply", "")
     if leaks_answer(reply, ref, state["missing"]):
         state["leaks_blocked"] += 1
-        state["events"].append("tutor reply would have leaked the answer → replaced by hint")
+        state["events"].append("(the tutor's reply would have given the answer away, so a safe hint was shown instead)")
         reply = diag["ladder"][LEVELS[state["level"]]]
     if state.pop("_warm", False) and lang == "Hinglish":
         reply = f"{_lead(state, 'warm')} {reply}"
     return {"reply": reply, "level": LEVELS[state["level"]], "solved": False}
+
+
+def _fallback(state: dict, lang: str, bare: bool) -> str:
+    """The reply when the model can't be reached: SymPy's verdict in kind words plus the
+    current (already leak-screened) hint. Never shows the error itself."""
+    m, t = MSG[lang], state["ref"]["target"]
+    hint = state["diag"]["ladder"][LEVELS[state["level"]]]
+    if bare:
+        return m["fb_final_bare" if state["phase"] == "final" else "fb_bare"].format(t=t)
+    if state["_extra"].startswith("SymPy checked"):
+        return f"{m['fb_wrong']} {hint}"
+    return hint
+
+
+def ask_hint(state: dict) -> dict:
+    """The 'Hint do' button: one level more help, straight from the ladder (no model call)."""
+    _deeper(state, "asked for a hint")
+    return {"reply": state["diag"]["ladder"][LEVELS[state["level"]]], "level": LEVELS[state["level"]], "solved": False}
+
+
+def relanguage(state: dict, lang: str) -> bool:
+    """Language changed mid-question: re-run diagnose in the new language (one model call,
+    then cached) and swap in its hints. The wrong line can't change: SymPy decided it.
+    Returns False if that isn't possible right now (e.g. demo mode, not cached)."""
+    try:
+        d = diagnose(state["question"], state["lines"], state["ref"], lang)
+    except Exception as e:  # model/network failure or not cached: keep the current hints
+        state.setdefault("errors", []).append(f"{type(e).__name__}: {str(e)[:200]}")
+        return False
+    if d.get("first_error_line") != state["diag"].get("first_error_line"):
+        return False
+    state["diag"] = d
+    state["lang"] = lang
+    return True
 
 
 def self_locate(state: dict, pick: int | None, lang: str) -> str:
@@ -486,20 +539,21 @@ def self_locate(state: dict, pick: int | None, lang: str) -> str:
     if diag["confidence"] == "low":
         p = pick or n
         state["self_located"] = None
-        _event(state, f"picked line {pick or '?'} (checker unsure: compare lines together)")
+        _event(state, f"picked line {pick or '?'} → the checker isn't sure which line is wrong → comparing lines together")
         return m["loc_low"].format(p=p, q=max(1, p - 1)) if p > 1 else m["loc_low"].format(p=2, q=1)
     if pick == n:
         state["self_located"] = True
-        _event(state, f"picked line {pick}: right line, found it themselves")
+        _event(state, f"picked line {pick} → that's the mistake, found it themselves → light help")
         return f"{m['loc_found'].format(n=n, lead=_lead(state, 'loc_found'))} {diag['ladder']['L1_point']}"
     state["self_located"] = False
     if pick is not None and pick < n:
         ok = diag["checks"][pick - 1].status == "ok"
-        _event(state, f"picked line {pick}: before the error ({'proved correct' if ok else 'unchecked'})")
+        _event(state, f"picked line {pick} → that line is {'right' if ok else 'not checked'}; the mistake is on line {n} → normal help")
         text = m["loc_before" if ok else "loc_before_unsure"].format(p=pick, n=n)
         return f"{text} {diag['ladder']['L1_point']}"
     state["level"] = max(state["level"], 1)
-    _event(state, f"picked line {pick}: after the error" if pick else "had no idea which line")
+    _event(state, f"picked line {pick} → the mistake is actually on line {n} → started with more help" if pick
+           else f"said 'no idea' → the mistake is on line {n} → started with more help")
     text = m["loc_after"].format(p=pick, n=n) if pick else m["loc_none"].format(n=n)
     return f"{text} {diag['ladder']['L2_check']}"
 
@@ -537,4 +591,4 @@ def new_state(question: str, lines: list[dict], ref: dict, diag: dict) -> dict:
             "missing": list(diag.get("missing", [])),
             "fixed_line": "", "events": [], "solved": False, "messages": [],
             "self_located": None, "picked": None,  # set by self_locate()
-            "awaiting_explain": False, "explanation": ""}
+            "awaiting_explain": False, "explanation": "", "errors": []}
