@@ -8,9 +8,9 @@ styling in the one CSS block below. UI pass guided by unslop (heydamir/unslop, C
 """
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
-import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -24,15 +24,14 @@ SAMPLES = Path(__file__).parent / "samples"
 UI = {
     "English": {
         "step_title": 'Your next step', "step_fix": 'Rewrite line {n} correctly. Type the whole line, e.g. {tpl}', "step_final": 'Now write your final answer, e.g. {tpl}', "step_bonus": 'Solve the bonus question: type {tpl}', "step_learned": 'Type one line about what you learned', "qr_confused": "I don't get it", "qr_hint": 'Give me a hint', "qr_graph": 'Show the graph', "lang_note": 'Language will apply from the next question.', "lang_pick": 'First, choose your language', "sorry_read": "I couldn't read this page right now. Try one of the sample pages, or check your internet and try again.", "sorry_check": "I couldn't check your work right now. Please try again in a moment.", "sorry_reply": "I couldn't answer just now. Try again in a moment, or tap Give me a hint.", "tech": 'Technical details (for the teacher)',
-        "chat_bonus": "Your answer to the bonus question", "chat_learned": "What did you learn, in your own words", "bonus_res": {"right": "bonus right", "right after hint": "bonus right after a hint", "saw the method": "bonus: saw the method"},
+        "chat_bonus": "Your answer to the bonus question", "chat_learned": "What did you learn, in your own words",
         "hint": "hint",
         "nav": ["Tutor", "Meri Copy"],
         "graph_title": "Graph se dekho", "graph_btn": "Show graph",
-        "copy_title": "Meri Copy", "copy_sub": "Every question you finished, and how much help it took",
+        "copy_title": "Meri Copy",
         "copy_empty": "Nothing here yet. Finish a question and it shows up in your copy.",
-        "copy_chart": "Hints per question", "copy_trend": "Fewer hints over time means the idea is sticking",
-        "attempt": "Question", "found_line": "line", "self_yes": "found it yourself", "self_no": "needed the red box",
-        "fixed_yes": "fixed it yourself", "fixed_no": "not fixed yet",
+        "c_rule": "Key rule", "c_mistake": "My mistake:", "c_fixed": "Correct line:", "c_final": "Final answer:",
+        "c_first": "Right the first time ✓", "c_remember": "Remember:",
         "tagline": "Find the line where it went wrong, then fix it yourself",
         "name": "Your name", "language": "Language", "voice": "Read replies aloud",
         "notebook": "Your notebook", "fixed": "fixed yourself", "not_yet": "not yet", "hints": "hints",
@@ -67,15 +66,14 @@ UI = {
     },
     "Hinglish": {
         "step_title": 'Aapka agla step', "step_fix": 'Line {n} ko sahi likho. Poori line type karo, jaise {tpl}', "step_final": 'Ab apna final answer likho, jaise {tpl}', "step_bonus": 'Bonus sawaal solve karo: {tpl} likho', "step_learned": 'Ek line mein likho kya seekha', "qr_confused": 'Samajh nahi aaya', "qr_hint": 'Hint do', "qr_graph": 'Graph dikhao', "lang_note": 'Bhasha agle sawaal se lagu hogi.', "lang_pick": 'Pehle apni bhasha chuno', "sorry_read": 'Abhi yeh page padh nahi paaya. Ek sample page try karo, ya internet check karke dobara try karo.', "sorry_check": 'Abhi aapka kaam check nahi ho paaya. Thodi der mein dobara try karo.', "sorry_reply": 'Abhi jawab nahi de paaya. Thodi der mein dobara try karo, ya Hint do dabao.', "tech": 'Technical details (teacher ke liye)',
-        "chat_bonus": "Bonus sawaal ka answer likho", "chat_learned": "Kya seekha, apne shabdon mein", "bonus_res": {"right": "bonus sahi", "right after hint": "bonus hint ke baad sahi", "saw the method": "bonus: tarika dekha"},
+        "chat_bonus": "Bonus sawaal ka answer likho", "chat_learned": "Kya seekha, apne shabdon mein",
         "hint": "hint",
         "nav": ["Tutor", "Meri Copy"],
         "graph_title": "Graph se dekho", "graph_btn": "Graph dikhao",
-        "copy_title": "Meri Copy", "copy_sub": "Har sawaal jo aapne poora kiya, aur kitni help lagi",
+        "copy_title": "Meri Copy",
         "copy_empty": "Abhi yahan kuch nahi hai. Ek sawaal poora karo, woh yahan aa jayega.",
-        "copy_chart": "Har sawaal pe kitne hints", "copy_trend": "Hints kam hote ja rahe hain matlab baat samajh aa rahi hai",
-        "attempt": "Sawaal", "found_line": "line", "self_yes": "khud pakdi", "self_no": "red box se pata chala",
-        "fixed_yes": "khud theek kiya", "fixed_no": "abhi theek nahi hua",
+        "c_rule": "Formula / rule", "c_mistake": "Meri galti:", "c_fixed": "Sahi line:", "c_final": "Final answer:",
+        "c_first": "Pehli baar mein sahi ✓", "c_remember": "Yaad rakhna:",
         "tagline": "Galti wali line dhoondho, phir khud theek karo",
         "name": "Aapka naam", "language": "Bhasha", "voice": "Jawab bolkar sunao",
         "notebook": "Aapki notebook", "fixed": "khud theek kiya", "not_yet": "abhi nahi", "hints": "hints",
@@ -110,15 +108,14 @@ UI = {
     },
     "हिंदी": {
         "step_title": 'आपका अगला कदम', "step_fix": 'लाइन {n} को सही लिखिए। पूरी लाइन टाइप कीजिए, जैसे {tpl}', "step_final": 'अब अपना अंतिम उत्तर लिखिए, जैसे {tpl}', "step_bonus": 'बोनस प्रश्न हल कीजिए: {tpl} लिखिए', "step_learned": 'एक लाइन में लिखिए क्या सीखा', "qr_confused": 'समझ नहीं आया', "qr_hint": 'संकेत दीजिए', "qr_graph": 'ग्राफ़ दिखाइए', "lang_note": 'भाषा अगले प्रश्न से लागू होगी।', "lang_pick": 'पहले अपनी भाषा चुनिए', "sorry_read": 'अभी यह पेज पढ़ा नहीं जा सका। कोई नमूना पेज आज़माइए, या इंटरनेट जाँचकर दोबारा कोशिश कीजिए।', "sorry_check": 'अभी आपका हल जाँचा नहीं जा सका। थोड़ी देर में दोबारा कोशिश कीजिए।', "sorry_reply": 'अभी जवाब नहीं दे पाया। थोड़ी देर में दोबारा कोशिश कीजिए, या संकेत दीजिए दबाइए।', "tech": 'तकनीकी जानकारी (शिक्षक के लिए)',
-        "chat_bonus": "बोनस प्रश्न का उत्तर लिखिए", "chat_learned": "क्या सीखा, अपने शब्दों में", "bonus_res": {"right": "बोनस सही", "right after hint": "बोनस संकेत के बाद सही", "saw the method": "बोनस: तरीका देखा"},
+        "chat_bonus": "बोनस प्रश्न का उत्तर लिखिए", "chat_learned": "क्या सीखा, अपने शब्दों में",
         "hint": "संकेत",
         "nav": ["ट्यूटर", "मेरी कॉपी"],
         "graph_title": "ग्राफ़ से देखिए", "graph_btn": "ग्राफ़ दिखाइए",
-        "copy_title": "मेरी कॉपी", "copy_sub": "हर प्रश्न जो आपने पूरा किया, और कितनी मदद लगी",
+        "copy_title": "मेरी कॉपी",
         "copy_empty": "अभी यहाँ कुछ नहीं है। एक प्रश्न पूरा कीजिए, वह यहाँ आ जाएगा।",
-        "copy_chart": "हर प्रश्न पर कितने संकेत", "copy_trend": "संकेत कम होते जा रहे हैं, यानी बात समझ आ रही है",
-        "attempt": "प्रश्न", "found_line": "लाइन", "self_yes": "खुद पकड़ी", "self_no": "लाल बॉक्स से पता चला",
-        "fixed_yes": "खुद ठीक किया", "fixed_no": "अभी ठीक नहीं हुआ",
+        "c_rule": "मुख्य नियम", "c_mistake": "मेरी गलती:", "c_fixed": "सही लाइन:", "c_final": "अंतिम उत्तर:",
+        "c_first": "पहली बार में सही ✓", "c_remember": "याद रखना:",
         "tagline": "गलती वाली लाइन ढूँढिए, फिर खुद ठीक कीजिए",
         "name": "आपका नाम", "language": "भाषा", "voice": "जवाब बोलकर सुनाइए",
         "notebook": "आपकी नोटबुक", "fixed": "खुद ठीक किया", "not_yet": "अभी नहीं", "hints": "संकेत",
@@ -286,12 +283,19 @@ p, li { line-height:1.55; }
 
 /* leak guard: no "view data" toolbar on the hint graph (the table would list the roots) */
 .st-key-graph_panel [data-testid="stElementToolbar"] { display:none !important; }
-.gp-entry { border-left:3px solid var(--green); padding:4px 0 4px 16px; margin:0 0 20px; }
-.gp-entry .when { font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted); }
-.gp-entry .q { font-size:17px; color:var(--graphite); margin:2px 0; }
-.gp-entry .m { font-size:15px; color:var(--secondary); margin:0 0 4px; }
-.gp-entry .meta { font-size:13px; color:var(--muted); }
-.gp-entry .note { font-size:14px; color:var(--secondary); margin-top:4px; }
+.gp-card { background:var(--card); border:1px solid var(--hair); border-left:3px solid var(--ink); border-radius:4px 12px 12px 4px;
+           padding:14px 20px; margin:0 0 16px; max-width:760px; color:var(--graphite); font-size:15px; }
+.gp-card > div { margin:6px 0; }
+.gp-card .q { font-size:17px; font-weight:600; }
+.gp-card .k { font-size:13px; font-weight:600; color:var(--secondary); margin-right:6px; }
+.gp-card code { background:transparent; font-family:'JetBrains Mono',monospace; font-size:15px; }
+.gp-card .rule .v { color:var(--ink); font-weight:600; }
+.gp-card .wrong s { color:var(--red-pen); text-decoration-thickness:2px; font-family:'JetBrains Mono',monospace; }
+.gp-card .wrong .k { color:var(--red-pen); }
+.gp-card .fixed code, .gp-card .fixed .k, .gp-card .first { color:var(--green); }
+.gp-card .first { font-weight:600; }
+.gp-card .final code { font-weight:600; }
+.gp-card .yaad { border-top:1px dashed var(--hair); padding-top:8px; color:var(--secondary); }
 </style>
 """, unsafe_allow_html=True)
 
@@ -382,9 +386,14 @@ def save_session(S: dict) -> None:
     if E.get("saved"):
         return
     d = S["diag"]
+    n = d.get("first_error_line")
+    wrong = S["lines"][n - 1].get("text", "") if n and not d["all_correct"] else ""
+    final = S.get("final_answer") or (S["lines"][-1].get("text", "") if S["lines"] else "")
     remember(ss.get("student", ""), d.get("misconception", "") if not d["all_correct"] else "", True,
-             S["level"] + 1, note=E.get("note", ""), question=S["question"], line=d.get("first_error_line"),
-             self_located=S.get("self_located"), bonus=E.get("result"))
+             S["level"] + 1, note=E.get("note", ""), question=S["question"], line=n,
+             self_located=S.get("self_located"), bonus=E.get("result"), wrong_line=wrong,
+             fixed_line=S.get("fixed_line", "") if wrong else "", final_answer=final,
+             rule=ending.rule(S["ref"], ss.get("lang", "English")))
     E["saved"] = True
     S["events"].append(f"session saved ({E['kind']}{': ' + E['result'] if E.get('result') else ''})")
 
@@ -483,39 +492,34 @@ with st.sidebar:
 
 lang = ss.get("lang", "English")
 
-# ---------------------------------------------------------------- Meri Copy: the student's own log
+# ---------------------------------------------------------------- Meri Copy: a revision notebook
+def copy_card(e: dict) -> str:
+    """One finished question, like a page of a topper's correction notebook."""
+    esc = html.escape
+    rows = [f'<div class="q">{esc(e.get("question") or "—")}</div>']
+    if e.get("rule"):
+        rows.append(f'<div class="rule"><span class="k">{T["c_rule"]}</span> <span class="v">{esc(e["rule"])}</span></div>')
+    final = f'<div class="final"><span class="k">{T["c_final"]}</span> <code>{esc(e.get("final_answer", ""))}</code></div>' \
+        if e.get("final_answer") else ""
+    if e.get("wrong_line"):
+        rows.append(f'<div class="wrong"><span class="k">{T["c_mistake"]}</span> <s>{esc(e["wrong_line"])}</s></div>')
+        if e.get("fixed_line"):
+            rows.append(f'<div class="fixed"><span class="k">{T["c_fixed"]}</span> <code>{esc(e["fixed_line"])}</code></div>')
+    elif not e.get("misconception"):
+        rows.append(f'<div class="first">{T["c_first"]}</div>')
+    rows.append(final)
+    if e.get("misconception"):
+        rows.append(f'<div class="yaad"><span class="k">{T["c_remember"]}</span> {esc(e["misconception"])}</div>')
+    return f'<div class="gp-card">{"".join(rows)}</div>'
+
+
 if page == T["nav"][1]:
     st.title(T["copy_title"], anchor=False)
-    st.markdown(f'<p class="gp-sub">{T["copy_sub"]}</p>', unsafe_allow_html=True)
     log = load_memory(student)                      # real finished sessions only; nothing seeded
     if not log:
         st.markdown(f'<p class="gp-muted">{T["copy_empty"]}</p>', unsafe_allow_html=True)
-        st.stop()
-    c1, c2 = st.columns([1, 1.3], gap="large")
-    with c1:
-        df = pd.DataFrame({"attempt": range(1, len(log) + 1), "hints": [e.get("hints_used", 0) for e in log]})
-        base = alt.Chart(df).encode(
-            x=alt.X("attempt:O", axis=alt.Axis(title=T["attempt"], labelAngle=0)),
-            y=alt.Y("hints:Q", axis=alt.Axis(title=None, tickMinStep=1), scale=alt.Scale(domain=[0, 5])))
-        chart = (base.mark_line(color="#1e3a8a", strokeWidth=2) + base.mark_point(color="#1e3a8a", filled=True, size=80))
-        st.markdown(f"**{T['copy_chart']}**")
-        st.altair_chart(chart.properties(height=220).configure(background="transparent", font="Mukta")
-                        .configure_view(stroke=None).configure_axis(gridColor="#e2dacb", domainColor="#e2dacb",
-                                                                    labelColor="#7b7266", titleColor="#7b7266"),
-                        width="stretch")
-        st.caption(T["copy_trend"])
-    with c2:
-        for e in reversed(log):
-            self_loc = {True: T["self_yes"], False: T["self_no"]}.get(e.get("self_located"))
-            meta = " · ".join(x for x in [
-                f'{T["found_line"]} {e["line"]}' if e.get("line") else "",
-                f'{e.get("hints_used", 0)} {T["hint"] if e.get("hints_used") == 1 else T["hints"]}', self_loc or "",
-                T["fixed_yes"] if e.get("fixed_by_self") else T["fixed_no"],
-                T["bonus_res"].get(e.get("bonus") or "", "")] if x)
-            note = f'<div class="note">“{e["note"]}”</div>' if e.get("note") else ""
-            st.markdown(f'<div class="gp-entry"><div class="when">{e.get("date", "")}</div>'
-                        f'<div class="q">{e.get("question") or "—"}</div><div class="m">{e.get("misconception", "")}</div>'
-                        f'<div class="meta">{meta}</div>{note}</div>', unsafe_allow_html=True)
+    for e in reversed(log):                         # newest first
+        st.markdown(copy_card(e), unsafe_allow_html=True)
     st.stop()
 
 # ---------------------------------------------------------------- 1. upload + transcribe

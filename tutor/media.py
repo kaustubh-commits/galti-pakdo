@@ -84,11 +84,14 @@ def load_memory(student: str) -> list[dict]:
 
 def remember(student: str, misconception: str, solved: bool, hints_used: int, *, note: str = "",
              question: str = "", line: int | None = None, self_located: bool | None = None,
-             bonus: str | None = None) -> None:
-    """One finished session in the student's copy (shown on the 'Meri Copy' page)."""
+             bonus: str | None = None, wrong_line: str = "", fixed_line: str = "", final_answer: str = "",
+             rule: str = "") -> None:
+    """One finished session in the student's copy (shown on the 'Meri Copy' page): the original
+    wrong line, the student's own corrected line, their final answer and the chapter's rule."""
     MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     data = json.loads(MEMORY_FILE.read_text()) if MEMORY_FILE.exists() else {}
     data.setdefault(student.strip().lower(), []).append(
         {"date": str(date.today()), "question": question, "misconception": misconception, "line": line,
-         "self_located": self_located, "fixed_by_self": solved, "hints_used": hints_used, "note": note, "bonus": bonus})
+         "self_located": self_located, "fixed_by_self": solved, "hints_used": hints_used, "note": note, "bonus": bonus,
+         "wrong_line": wrong_line, "fixed_line": fixed_line, "final_answer": final_answer, "rule": rule})
     MEMORY_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False))

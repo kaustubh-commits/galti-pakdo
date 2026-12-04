@@ -271,6 +271,8 @@ MSG = {
         "line_fixed": "Yes, that line is right now, and you fixed it yourself. Keep going from your new line: what is the final answer?",
         "keep_going": "That's correct too. One more step: write {t} = … with just numbers.",
         "progress": "Yes, {found} works, and it wasn't in your answer before. Now write your line again so that no solution gets lost.",
+        "partial": "Half done. {found} is right. There's one more root. Can you find it?",
+        "partial_many": "Half done. {found} is right, but some answers are still missing. Can you find them?",
         "solved_quick": "Correct, all on your own. {praise}\n\nTry this one next: {challenge}",
         "solved_support": "You got there yourself. {praise}\n\nRemember this trap: **{trap}**.",
     },
@@ -291,6 +293,8 @@ MSG = {
         "line_fixed": "Haan, ab yeh line sahi hai, aur aapne khud theek ki. Ab isi nayi line se aage chalo: final answer kya aayega?",
         "keep_going": "Yeh bhi sahi hai. Bas ek step aur: {t} = … sirf numbers mein likho.",
         "progress": "{lead} {found} bhi sahi hai, aur yeh pehle aapke answer mein nahi tha. Ab apni line dobara aise likho ki koi solution na chhoote.",
+        "partial": "Aadha kaam ho gaya! {found} sahi hai. Ek root aur hai, dhoondho?",
+        "partial_many": "Aadha kaam ho gaya! {found} sahi hai, par kuch answers abhi baaki hain. Dhoondho?",
         "solved_quick": "{lead} {praise}\n\nAb yeh try karo: {challenge}",
         "solved_support": "{lead} {praise}\n\nYeh trap yaad rakhna: **{trap}**.",
     },
@@ -311,6 +315,8 @@ MSG = {
         "line_fixed": "हाँ, अब यह लाइन सही है, और आपने खुद ठीक की। अब इसी नई लाइन से आगे बढ़िए: अंतिम उत्तर क्या आएगा?",
         "keep_going": "यह भी सही है। बस एक स्टेप और: {t} = … सिर्फ़ संख्याओं में लिखिए।",
         "progress": "बिल्कुल, {found} भी सही है, और यह पहले आपके उत्तर में नहीं था। अब अपनी लाइन दोबारा ऐसे लिखिए कि कोई हल न छूटे।",
+        "partial": "आधा काम हो गया। {found} सही है। एक मूल और है, ढूँढिए?",
+        "partial_many": "आधा काम हो गया। {found} सही है, पर कुछ उत्तर अभी बाकी हैं। ढूँढिए?",
         "solved_quick": "सही उत्तर, पूरी तरह खुद से। {praise}\n\nअब यह कीजिए: {challenge}",
         "solved_support": "शाबाश, आप खुद वहाँ तक पहुँचे। {praise}\n\nयह जाल याद रखिए: **{trap}**।",
     },
@@ -394,6 +400,9 @@ def _judge_attempt(state: dict, attempt: str, lang: str, from_model: bool = Fals
     m = MSG[lang]
     if status == "ok":
         if verify.is_final_answer(attempt, t):
+            if not state["fixed_line"]:          # fixed the line straight to the answer
+                state["fixed_line"] = attempt
+            state["final_answer"] = attempt
             return _success(state, lang)
         if state["phase"] == "fix":
             state["phase"] = "final"
@@ -402,6 +411,13 @@ def _judge_attempt(state: dict, attempt: str, lang: str, from_model: bool = Fals
             return {"reply": m["line_fixed"], "solved": False}
         _event(state, f"correct step: {attempt}")
         return {"reply": m["keep_going"].format(t=t), "solved": False}
+    if state["phase"] == "final":
+        part = _partial(attempt, ref)
+        if part:                                 # x = 3 when the answer is x = 0, 3: half done, no model, no new hint
+            many = len(ref["answers"]) - len(part) > 1
+            _event(state, f"final answer {attempt}: part of the answer (no extra help needed)")
+            return {"reply": m["partial_many" if many else "partial"].format(found=", ".join(f"{t} = {v}" for v in part)),
+                    "solved": False}
     if status == "progress":
         found = sorted(set(verify.claimed_values(attempt, t, ref.get("givens"))) - set(map(sp.nsimplify, state["already"])), key=str)
         state["already"] = sorted({*state["already"], *map(str, found)}, key=str)
@@ -413,9 +429,27 @@ def _judge_attempt(state: dict, attempt: str, lang: str, from_model: bool = Fals
         return None              # don't punish twice for something the model paraphrased
     state["wrong_fixes"] += 1
     state["_warm"] = True
-    _deeper(state, f"tried {attempt} → still wrong ({why})")
+    if state["phase"] == "final":                # final answers: patience first, then one level at a time
+        state["final_wrong"] = state.get("final_wrong", 0) + 1
+        if state["final_wrong"] < 2:
+            _event(state, f"final answer {attempt} → not yet ({why}); same help level")
+        else:
+            _deeper(state, f"final answer {attempt} → not yet ({why})")
+    else:
+        _deeper(state, f"tried {attempt} → still wrong ({why})")
     state["_extra"] = f"SymPy checked their new attempt '{attempt}': still not right ({why}). Don't say what the right line is."
     return None
+
+
+def _partial(attempt: str, ref: dict) -> list:
+    """The values in a final answer, if they're a non-empty proper subset of the right answers."""
+    try:
+        vals = verify.claimed_values(attempt, ref["target"], ref.get("givens"))
+        answers = {sp.nsimplify(a) for a in ref["answers"]}
+        vals = {sp.nsimplify(v) for v in vals or []}
+    except Exception:  # untrusted text: SymPy's parser can raise almost anything
+        return []
+    return sorted(vals, key=str) if vals and vals < answers else []
 
 
 def tutor_turn(state: dict, message: str, lang: str) -> dict:
@@ -474,7 +508,7 @@ def tutor_turn(state: dict, message: str, lang: str) -> dict:
             return done
 
     # the model's reading of the mood counts only if SymPy/keywords didn't already escalate
-    if out.get("intent") == "confused" and state["level"] == level_before:
+    if out.get("intent") == "confused" and state["level"] == level_before and not state["_extra"].startswith("SymPy checked"):
         state["confused"] += 1
         _deeper(state, "sounded stuck")
 
@@ -589,6 +623,6 @@ def new_state(question: str, lines: list[dict], ref: dict, diag: dict) -> dict:
             "phase": "fix",                       # fix the wrong line -> "final": reach the answer
             "already": list(diag.get("student_values", [])),
             "missing": list(diag.get("missing", [])),
-            "fixed_line": "", "events": [], "solved": False, "messages": [],
+            "fixed_line": "", "final_answer": "", "final_wrong": 0, "events": [], "solved": False, "messages": [],
             "self_located": None, "picked": None,  # set by self_locate()
             "awaiting_explain": False, "explanation": "", "errors": []}

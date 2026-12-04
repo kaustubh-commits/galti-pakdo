@@ -75,6 +75,23 @@ TEXT = {
 }
 
 
+# The one rule per chapter that goes on top of a Meri Copy page (code templates, never the model).
+RULE = {
+    "English": {"ap": "a_n = a + (n − 1)d",
+                "quad": "If ab = 0, then a = 0 or b = 0. Never divide by a variable that can be 0."},
+    "Hinglish": {"ap": "a_n = a + (n − 1)d",
+                 "quad": "Agar ab = 0, toh a = 0 ya b = 0. Jo variable 0 ho sakta hai, usse kabhi divide mat karo."},
+    "हिंदी": {"ap": "a_n = a + (n − 1)d",
+              "quad": "अगर ab = 0, तो a = 0 या b = 0। जो चर 0 हो सकता है, उससे कभी भाग मत दीजिए।"},
+}
+
+
+def rule(ref: dict, lang: str) -> str:
+    """The chapter's key formula / rule for this question, or '' if no template fits."""
+    k = kind(ref)
+    return RULE[lang]["quad" if k in ("zero", "factor") else k] if k else ""
+
+
 def _ordinal(n: int) -> str:
     return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
