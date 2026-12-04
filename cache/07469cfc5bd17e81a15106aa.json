@@ -1,0 +1,15 @@
+{
+  "first_error_line": 2,
+  "error_type": "lost_solution",
+  "misconception": "divided both sides by x and lost the root x = 0",
+  "teacher_note": "The student divided both sides by the variable term x in line 2, which implicitly assumes x is not equal to 0, thereby losing the root x = 0.",
+  "ladder": {
+    "L1_point": "Look at line 2: when you divide both sides by x, what happens to the solution x = 0?",
+    "L2_check": "Try substituting x = 0 into your original equation 2x^2 = 6x. Does it make both sides equal?",
+    "L3_concept": "Variables can sometimes be zero, so dividing an equation by a variable can cause you to lose a solution. Can you bring all terms to one side instead of dividing?",
+    "L4_simpler": "Try solving the equation x^2 = 5x without dividing by x. What are all possible values of x?",
+    "L5_example": "For an equation like 3x^2 = 9x, if we shift 9x to the left, we get 3x^2 - 9x = 0, and then factor out 3x to find both x = 0 and x = 3. Now, try applying this method to your equation."
+  },
+  "praise_specific": "You correctly started with the given equation and successfully found one of the roots, which is 3.",
+  "challenge": "Solve the quadratic equation 3x^2 = 12x and find all possible values of x."
+}

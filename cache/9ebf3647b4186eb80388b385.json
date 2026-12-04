@@ -1,0 +1,5 @@
+{
+  "intent": "attempt",
+  "proposed_fix": "a20 = a + 19 * D",
+  "reply": "You used 19 with d this time, which is great! Try finding the 3rd term using your formula, and check if it matches the actual 3rd term in the given AP. What do you get for the 3rd term?"
+}
