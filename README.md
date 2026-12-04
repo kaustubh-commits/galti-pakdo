@@ -4,7 +4,7 @@
 the working first went wrong, and coaches them in English, Hinglish or Hindi to fix it themselves, without ever
 giving away the answer.**
 
-**Demo video (5 min):** VIDEO_LINK_HERE
+**Demo video (5 min):** [https://youtu.be/8mebdtzoy2c](https://youtu.be/8mebdtzoy2c)
 
 ![The red box on the student's own notebook, with the tutor's first question underneath](docs/red_box.png)
 

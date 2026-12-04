@@ -1,0 +1,5 @@
+{
+  "intent": "answer_to_question",
+  "proposed_fix": "x = 3",
+  "reply": "Tumne ek value toh bilkul theek nikaal li hai! Par yaad rakho, quadratic equation ke do roots hote hain. Agar hamare paas 2x(x-3) = 0 hai, toh brackets ke andar aur bahar wale parts se x ki kitni values milni chahiye?"
+}

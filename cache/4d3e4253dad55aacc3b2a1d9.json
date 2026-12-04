@@ -1,0 +1,5 @@
+{
+  "intent": "attempt",
+  "proposed_fix": "x = 3",
+  "reply": "Quadratic equations ke do roots hote hain, aur tumne sirf ek hi nikala hai. Variable ko cancel karne se hum dusra root kho dete hain, isliye saare terms ko ek side lekar common nikalna chahiye. Kya tum bata sakte ho ki saare terms ko ek side lekar kya common aayega?"
+}
